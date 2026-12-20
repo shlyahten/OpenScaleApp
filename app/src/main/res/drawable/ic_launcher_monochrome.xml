@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Monochrome Scale Body with evenOdd Cutouts for Android 13+ Themed Icons -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M44,32 L64,32 A12,12 0 0,1 76,44 L76,64 A12,12 0 0,1 64,76 L44,76 A12,12 0 0,1 32,64 L32,44 A12,12 0 0,1 44,32 Z M47,39 L61,39 A7.5,7.5 0 0,1 68.5,46.5 A7.5,7.5 0 0,1 61,54 L47,54 A7.5,7.5 0 0,1 39.5,46.5 A7.5,7.5 0 0,1 47,39 Z M47.35,64.5 L60.65,64.5 A1.35,1.35 0 0,1 62,65.85 A1.35,1.35 0 0,1 60.65,67.2 L47.35,67.2 A1.35,1.35 0 0,1 46,65.85 A1.35,1.35 0 0,1 47.35,64.5 Z" />
+
+    <!-- Needle + Pivot Inside Dial Cutout -->
+    <path
+        android:pathData="M54,50.6 L58.2,43.8"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeColor="#FFFFFFFF" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,48.75 A1.85,1.85 0 1,1 53.99,48.75 Z" />
+</vector>
