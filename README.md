@@ -15,18 +15,18 @@
 ### Light Mode
 <div align="center">
 
-| 1. Ready to Weigh | 2. Active Weigh-In | 3. Locked Metrics | 4. Full Body Composition | 5. History & Profile |
+| 1. Ready to Weigh | 2. Active Scanning | 3. Locked Metrics & Highlights | 4. History & Search | 5. Profile & Settings |
 |:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/01_ready_to_weigh.png" width="180" alt="Ready to Weigh" /> | <img src="docs/screenshots/02_scanning_active.png" width="180" alt="Active Weigh-In" /> | <img src="docs/screenshots/03_metrics_locked.png" width="180" alt="Locked Metrics" /> | <img src="docs/screenshots/04_body_composition.png" width="180" alt="Full Body Composition" /> | <img src="docs/screenshots/05_history_and_profile.png" width="180" alt="History and Profile" /> |
+| <img src="docs/screenshots/01_dashboard_ready.png" width="180" alt="Ready to Weigh" /> | <img src="docs/screenshots/02_dashboard_scanning.png" width="180" alt="Active Scanning" /> | <img src="docs/screenshots/03_dashboard_metrics.png" width="180" alt="Locked Metrics" /> | <img src="docs/screenshots/04_history_screen.png" width="180" alt="History Screen" /> | <img src="docs/screenshots/05_settings_profile.png" width="180" alt="Profile and Settings" /> |
 
 </div>
 
 ### Dark Mode
 <div align="center">
 
-| 6. Main Dashboard (Dark) | 7. Composition Metrics (Dark) | 8. History & Diagnostics (Dark) |
+| 6. Dashboard (Dark) | 7. Measurement Details (Dark) | 8. Appearance & Settings (Dark) |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/06_dark_theme_main.png" width="220" alt="Main Screen Dark" /> | <img src="docs/screenshots/07_dark_theme_metrics.png" width="220" alt="Metrics Dark" /> | <img src="docs/screenshots/08_dark_theme_history.png" width="220" alt="History Dark" /> |
+| <img src="docs/screenshots/06_dark_dashboard.png" width="220" alt="Dashboard Dark" /> | <img src="docs/screenshots/07_dark_record_detail.png" width="220" alt="Measurement Details Dark" /> | <img src="docs/screenshots/08_dark_settings.png" width="220" alt="Settings Dark" /> |
 
 </div>
 
@@ -47,10 +47,9 @@
   * Automatically archives completed weigh-ins with precise timestamp.
   * Click any historical weigh-in to display all 17 metrics from that session on the main dashboard.
   * Individual record deletion and bulk history clear with confirmation.
-* **🎨 Light & Dark Themes**:
-  * Material Design 3 theme system with support for **System**, **Light**, and **Dark** modes.
-  * Custom status badge colors tailored for high readability in both light and dark themes.
-  * In-app theme switcher in the top app bar.
+* **🎨 Material Design 3 Expressive & Dynamic Color**:
+  * Built with `MaterialExpressiveTheme` + `MotionScheme.expressive()`, asymmetric & grouped shapes, tabular numerals (`tnum`), `ContainedLoadingIndicator`, `LinearWavyProgressIndicator`, and `HorizontalUncontainedCarousel`.
+  * Supports **Dynamic Color (Material You)** on Android 12+ plus custom **Light**, **Dark**, and **System** themes with high-contrast status pills.
 * **🌐 Bilingual Support (English & Russian)**:
   * Default English strings (`values/strings.xml`) and full Russian translation (`values-ru/strings.xml`).
   * In-app runtime language switcher (System / English / Русский).
@@ -62,33 +61,31 @@
 
 ## 🛠️ Architecture & Tech Stack
 
-* **UI**: 100% [Jetpack Compose](https://developer.android.com/jetpack/compose) with [Material Design 3](https://m3.material.io/)
-* **Language**: [Kotlin](https://kotlinlang.org/) (JVM 17)
-* **Architecture**: Clean MVVM with Unidirectional Data Flow (UDF)
-  * `algorithm`: Reverse-engineered bioelectrical impedance body composition calculation formulas
-  * `ble`: Native Android BLE scanner with Android 12+ permission handling and state monitoring
-  * `parser`: Chipsea / OKOK BLE advertisement packet parser
-  * `data`: SharedPreferences repositories for user profiles, settings, and JSON weigh-in history
-  * `model`: Immutable data models and status classifications
-  * `ui`: Modular Compose cards, grids, and theme definitions
-* **Asynchronous**: Kotlin Coroutines & `StateFlow`
-* **Testing**: Comprehensive JUnit unit tests for BLE packet parser, body composition formulas, history serialization, and ViewModel coroutine workflows.
+* **UI**: 100% [Jetpack Compose](https://developer.android.com/jetpack/compose) with **Material Design 3 Expressive** (`compose-bom:2026.11.01`, `material3:1.5.0`)
+* **Language**: [Kotlin](https://kotlinlang.org/) `2.3.20` (JVM 17), AGP `9.1.0`, Gradle `9.3.1`
+* **Architecture**: Clean Architecture + MVVM / UDF
+  * `domain`: Pure `@Immutable` models, repository interfaces, `BodyCompositionCalculator` & `CalculateWeightDeltaUseCase`
+  * `data`: `ChipseaScaleParser`, `BleScaleScanner` (typed `BleScanError`), `kotlinx.serialization` DTOs, and **Jetpack DataStore** repositories with automatic `SharedPreferencesMigration` from v1.0
+  * `di`: **Hilt** (`2.61` + KSP `2.3.6`) singleton modules & `@ApplicationScope`
+  * `ui`: Type-safe `@Serializable` **Navigation Compose** (`2.10.2`), `SharedTransitionLayout`, `Dashboard`, `History`, `RecordDetail`, and `Settings` screens
+* **Asynchronous & State**: Kotlin Coroutines, `StateFlow`, `collectAsStateWithLifecycle()`, `kotlinx.collections.immutable`
+* **Testing**: 28 JUnit unit tests (BLE parser, OKOK body composition ground truth, DataStore/JSON v1.0 migration, weight delta, Dashboard & Settings ViewModels) + Compose UI test.
 
 ---
 
-## 📡 Protocol Details (Chipsea BLE Scales)
+## 📡 Protocol Details (Chipsea / OKOK BLE Scales)
 
-Chipsea BLE scales broadcast measurement data inside Manufacturer Specific Data (Company ID `0x0A11` or similar):
+Chipsea / OKOK BLE scales broadcast a **15-byte** measurement frame inside BLE Manufacturer Specific Data (AD type `0xFF`), either starting directly with protocol byte `0xC0` or preceded by a 2-byte Company ID (including cases where Android interprets `[0xC0, Sequence]` as a little-endian 16-bit Company ID):
 
 | Byte Offset | Field | Description |
 |---|---|---|
-| `[0..1]` | Product ID | Scale hardware identification (e.g., `0x0A11`) |
-| `[2]` | Device Type | `0x00` Standard Scale, `0x02` Body Fat Scale |
-| `[3]` | Status Flags | Bit 0: stabilized, Bit 1: historical, Bit 2..3: unit (0: kg, 1: lb, 2: st) |
-| `[4..5]` | Weight | Raw weight value divided by 10 (kg or lb) |
-| `[6..7]` | Impedance $Z$ | Bioelectrical resistance in Ohms ($\Omega$) |
-| `[8]` | Sequence | Rolling measurement counter |
-| `[9]` | Checksum / XOR | Packet integrity check |
+| `[0]` | Protocol ID | Fixed frame header `0xC0` |
+| `[1]` | Sequence | Rolling measurement packet counter (`0..255`) |
+| `[2..3]` | Weight | Raw 16-bit big-endian unsigned integer, scaled by precision flags (`1`, `/ 10`, or `/ 100`) |
+| `[4..5]` | Impedance $Z$ | Raw 16-bit big-endian bioelectrical resistance divided by `10` in Ohms ($\Omega$, e.g., `0x1770` = `600.0 Ω`) |
+| `[6..7]` | Product ID | 16-bit big-endian scale hardware/model identifier (e.g., `0x0A11`) |
+| `[8]` | Properties / Flags | Bit `0`: stabilized (`1` = locked, `0` = measuring)<br>Bits `1..2`: decimal precision (`1` = `×1`, `2` = `/100`, else `/10`)<br>Bits `3..4`: unit (`0` = `kg`, `1` = `jin`, `2` = `lb`, `3` = `st`)<br>Bit `5`: device type (`1` = Body Fat Scale, `0` = Standard Scale) |
+| `[9..14]` | MAC Address | 6-byte scale MAC address (falls back to `ScanResult.device.address` if all zeros) |
 
 ---
 

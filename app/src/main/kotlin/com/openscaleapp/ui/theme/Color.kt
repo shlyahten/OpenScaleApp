@@ -1,105 +1,164 @@
 package com.openscaleapp.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import com.openscaleapp.model.MetricStatus
 
-// Light Colors
-val primaryLight = Color(0xFF0284C7)
+// Expressive Oceanic Teal & Deep Indigo Fallback Palette (Light)
+val primaryLight = Color(0xFF006494)
 val onPrimaryLight = Color(0xFFFFFFFF)
-val primaryContainerLight = Color(0xFFE0F2FE)
-val onPrimaryContainerLight = Color(0xFF0369A1)
+val primaryContainerLight = Color(0xFFCBE6FF)
+val onPrimaryContainerLight = Color(0xFF001E30)
 
-val secondaryLight = Color(0xFF475569)
+val secondaryLight = Color(0xFF476072)
 val onSecondaryLight = Color(0xFFFFFFFF)
-val secondaryContainerLight = Color(0xFFF1F5F9)
-val onSecondaryContainerLight = Color(0xFF1E293B)
+val secondaryContainerLight = Color(0xFFCEE5F8)
+val onSecondaryContainerLight = Color(0xFF071E2C)
 
-val tertiaryLight = Color(0xFF0D9488)
+val tertiaryLight = Color(0xFF006B5E)
 val onTertiaryLight = Color(0xFFFFFFFF)
-val tertiaryContainerLight = Color(0xFFCCFBF1)
-val onTertiaryContainerLight = Color(0xFF115E59)
+val tertiaryContainerLight = Color(0xFF9DF2E1)
+val onTertiaryContainerLight = Color(0xFF00201B)
 
-val errorLight = Color(0xFFDC2626)
+val errorLight = Color(0xFFBA1A1A)
 val onErrorLight = Color(0xFFFFFFFF)
-val errorContainerLight = Color(0xFFFEE2E2)
-val onErrorContainerLight = Color(0xFF7F1D1D)
+val errorContainerLight = Color(0xFFFFDAD6)
+val onErrorContainerLight = Color(0xFF410002)
 
-val backgroundLight = Color(0xFFF8FAFC)
-val onBackgroundLight = Color(0xFF0F172A)
-val surfaceLight = Color(0xFFFFFFFF)
-val onSurfaceLight = Color(0xFF0F172A)
-val surfaceVariantLight = Color(0xFFF1F5F9)
-val onSurfaceVariantLight = Color(0xFF475569)
-val outlineLight = Color(0xFF94A3B8)
-val outlineVariantLight = Color(0xFFE2E8F0)
+val backgroundLight = Color(0xFFF6FAFD)
+val onBackgroundLight = Color(0xFF171C20)
+val surfaceLight = Color(0xFFF6FAFD)
+val onSurfaceLight = Color(0xFF171C20)
+val surfaceVariantLight = Color(0xFFDCE4EC)
+val onSurfaceVariantLight = Color(0xFF41484F)
+val outlineLight = Color(0xFF717880)
+val outlineVariantLight = Color(0xFFC0C7D0)
 
-// Dark Colors
-val primaryDark = Color(0xFF7DD3FC)
-val onPrimaryDark = Color(0xFF082F49)
-val primaryContainerDark = Color(0xFF0369A1)
-val onPrimaryContainerDark = Color(0xFFE0F2FE)
+val surfaceDimLight = Color(0xFFD6DAE0)
+val surfaceBrightLight = Color(0xFFF6FAFD)
+val surfaceContainerLowestLight = Color(0xFFFFFFFF)
+val surfaceContainerLowLight = Color(0xFFF0F4F9)
+val surfaceContainerLight = Color(0xFFEAF0F5)
+val surfaceContainerHighLight = Color(0xFFE4EAEF)
+val surfaceContainerHighestLight = Color(0xFFDEE4E9)
 
-val secondaryDark = Color(0xFF94A3B8)
-val onSecondaryDark = Color(0xFF0F172A)
-val secondaryContainerDark = Color(0xFF1E293B)
-val onSecondaryContainerDark = Color(0xFFE2E8F0)
+val inverseSurfaceLight = Color(0xFF2C3135)
+val inverseOnSurfaceLight = Color(0xFFEDF1F5)
+val inversePrimaryLight = Color(0xFF8FCEFF)
+val scrimLight = Color(0xFF000000)
 
-val tertiaryDark = Color(0xFF5EEAD4)
-val onTertiaryDark = Color(0xFF042F2E)
-val tertiaryContainerDark = Color(0xFF115E59)
-val onTertiaryContainerDark = Color(0xFFCCFBF1)
+// Expressive Oceanic Teal & Deep Indigo Fallback Palette (Dark)
+val primaryDark = Color(0xFF8FCEFF)
+val onPrimaryDark = Color(0xFF00344F)
+val primaryContainerDark = Color(0xFF004B70)
+val onPrimaryContainerDark = Color(0xFFCBE6FF)
 
-val errorDark = Color(0xFFF87171)
-val onErrorDark = Color(0xFF450A0A)
-val errorContainerDark = Color(0xFF7F1D1D)
-val onErrorContainerDark = Color(0xFFFECACA)
+val secondaryDark = Color(0xFFB3C9DC)
+val onSecondaryDark = Color(0xFF1D3242)
+val secondaryContainerDark = Color(0xFF334959)
+val onSecondaryContainerDark = Color(0xFFCEE5F8)
 
-val backgroundDark = Color(0xFF0B111E)
-val onBackgroundDark = Color(0xFFF1F5F9)
-val surfaceDark = Color(0xFF151E2E)
-val onSurfaceDark = Color(0xFFF1F5F9)
-val surfaceVariantDark = Color(0xFF1E293B)
-val onSurfaceVariantDark = Color(0xFFCBD5E1)
-val outlineDark = Color(0xFF64748B)
-val outlineVariantDark = Color(0xFF334155)
+val tertiaryDark = Color(0xFF81D5C5)
+val onTertiaryDark = Color(0xFF003730)
+val tertiaryContainerDark = Color(0xFF005046)
+val onTertiaryContainerDark = Color(0xFF9DF2E1)
 
-// Status Colors Helper (Adapts for Light vs Dark mode)
+val errorDark = Color(0xFFFFB4AB)
+val onErrorDark = Color(0xFF690005)
+val errorContainerDark = Color(0xFF93000A)
+val onErrorContainerDark = Color(0xFFFFDAD6)
+
+val backgroundDark = Color(0xFF0E1419)
+val onBackgroundDark = Color(0xFFDFE3E8)
+val surfaceDark = Color(0xFF0E1419)
+val onSurfaceDark = Color(0xFFDFE3E8)
+val surfaceVariantDark = Color(0xFF41484F)
+val onSurfaceVariantDark = Color(0xFFC0C7D0)
+val outlineDark = Color(0xFF8A9199)
+val outlineVariantDark = Color(0xFF41484F)
+
+val surfaceDimDark = Color(0xFF0E1419)
+val surfaceBrightDark = Color(0xFF343A40)
+val surfaceContainerLowestDark = Color(0xFF090F14)
+val surfaceContainerLowDark = Color(0xFF161C22)
+val surfaceContainerDark = Color(0xFF1A2026)
+val surfaceContainerHighDark = Color(0xFF252B31)
+val surfaceContainerHighestDark = Color(0xFF30363C)
+
+val inverseSurfaceDark = Color(0xFFDFE3E8)
+val inverseOnSurfaceDark = Color(0xFF2C3135)
+val inversePrimaryDark = Color(0xFF006494)
+val scrimDark = Color(0xFF000000)
+
+// Semantic Colors for Metric Status Badges & Indicators
+@Immutable
 data class MetricStatusColors(
     val textColor: Color,
     val backgroundColor: Color
 )
 
-fun getMetricStatusColors(status: MetricStatus, isDark: Boolean): MetricStatusColors {
+object SemanticPalette {
+    val PositiveLight = Color(0xFF15803D)
+    val PositiveContainerLight = Color(0xFFD8F5E1)
+    val PositiveDark = Color(0xFF7BE39C)
+    val PositiveContainerDark = Color(0xFF124627)
+
+    val OptimalLight = Color(0xFF0F6B43)
+    val OptimalContainerLight = Color(0xFFBDF2D4)
+    val OptimalDark = Color(0xFF8EF0BC)
+    val OptimalContainerDark = Color(0xFF0B3D27)
+
+    val InfoLight = Color(0xFF0369A1)
+    val InfoContainerLight = Color(0xFFD8F0FE)
+    val InfoDark = Color(0xFF7AD2FA)
+    val InfoContainerDark = Color(0xFF0B4263)
+
+    val WarningLight = Color(0xFFB45309)
+    val WarningContainerLight = Color(0xFFFEECC8)
+    val WarningDark = Color(0xFFFBD06A)
+    val WarningContainerDark = Color(0xFF5C3405)
+
+    val CautionLight = Color(0xFFC2410C)
+    val CautionContainerLight = Color(0xFFFFE5D4)
+    val CautionDark = Color(0xFFFCA572)
+    val CautionContainerDark = Color(0xFF63240A)
+
+    val AlertLight = Color(0xFFB91C1C)
+    val AlertContainerLight = Color(0xFFFEE2E2)
+    val AlertDark = Color(0xFFFFA3A3)
+    val AlertContainerDark = Color(0xFF681414)
+}
+
+fun getMetricStatusColors(status: com.openscaleapp.domain.model.MetricStatus, isDark: Boolean): MetricStatusColors {
     return when (status) {
-        MetricStatus.LOW -> if (isDark) {
-            MetricStatusColors(Color(0xFF38BDF8), Color(0xFF0C4A6E))
+        com.openscaleapp.domain.model.MetricStatus.LOW -> if (isDark) {
+            MetricStatusColors(SemanticPalette.InfoDark, SemanticPalette.InfoContainerDark)
         } else {
-            MetricStatusColors(Color(0xFF0284C7), Color(0xFFE0F2FE))
+            MetricStatusColors(SemanticPalette.InfoLight, SemanticPalette.InfoContainerLight)
         }
-        MetricStatus.HEALTHY -> if (isDark) {
-            MetricStatusColors(Color(0xFF4ADE80), Color(0xFF14532D))
+        com.openscaleapp.domain.model.MetricStatus.HEALTHY -> if (isDark) {
+            MetricStatusColors(SemanticPalette.PositiveDark, SemanticPalette.PositiveContainerDark)
         } else {
-            MetricStatusColors(Color(0xFF16A34A), Color(0xFFDCFCE7))
+            MetricStatusColors(SemanticPalette.PositiveLight, SemanticPalette.PositiveContainerLight)
         }
-        MetricStatus.PERFECT -> if (isDark) {
-            MetricStatusColors(Color(0xFF86EFAC), Color(0xFF052E16))
+        com.openscaleapp.domain.model.MetricStatus.PERFECT -> if (isDark) {
+            MetricStatusColors(SemanticPalette.OptimalDark, SemanticPalette.OptimalContainerDark)
         } else {
-            MetricStatusColors(Color(0xFF15803D), Color(0xFFBBF7D0))
+            MetricStatusColors(SemanticPalette.OptimalLight, SemanticPalette.OptimalContainerLight)
         }
-        MetricStatus.HIGH -> if (isDark) {
-            MetricStatusColors(Color(0xFFFBBF24), Color(0xFF78350F))
+        com.openscaleapp.domain.model.MetricStatus.HIGH -> if (isDark) {
+            MetricStatusColors(SemanticPalette.WarningDark, SemanticPalette.WarningContainerDark)
         } else {
-            MetricStatusColors(Color(0xFFD97706), Color(0xFFFEF3C7))
+            MetricStatusColors(SemanticPalette.WarningLight, SemanticPalette.WarningContainerLight)
         }
-        MetricStatus.OVERWEIGHT -> if (isDark) {
-            MetricStatusColors(Color(0xFFFB923C), Color(0xFF7C2D12))
+        com.openscaleapp.domain.model.MetricStatus.OVERWEIGHT -> if (isDark) {
+            MetricStatusColors(SemanticPalette.CautionDark, SemanticPalette.CautionContainerDark)
         } else {
-            MetricStatusColors(Color(0xFFEA580C), Color(0xFFFFEDD5))
+            MetricStatusColors(SemanticPalette.CautionLight, SemanticPalette.CautionContainerLight)
         }
-        MetricStatus.ALERT -> if (isDark) {
-            MetricStatusColors(Color(0xFFF87171), Color(0xFF7F1D1D))
+        com.openscaleapp.domain.model.MetricStatus.ALERT -> if (isDark) {
+            MetricStatusColors(SemanticPalette.AlertDark, SemanticPalette.AlertContainerDark)
         } else {
-            MetricStatusColors(Color(0xFFDC2626), Color(0xFFFEE2E2))
+            MetricStatusColors(SemanticPalette.AlertLight, SemanticPalette.AlertContainerLight)
         }
     }
 }

@@ -1,30 +1,38 @@
 package com.openscaleapp
 
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import com.openscaleapp.data.AppSettingsRepository
-import com.openscaleapp.ui.theme.AppLanguage
-import com.openscaleapp.ui.theme.AppTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.openscaleapp.domain.model.AppLanguage
+import com.openscaleapp.domain.model.AppTheme
+import com.openscaleapp.domain.repository.SettingsRepository
+import com.openscaleapp.ui.navigation.OpenScaleAppRoot
 import com.openscaleapp.ui.theme.OpenScaleAppTheme
+import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -34,49 +42,69 @@ class MainActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val settingsRepository = AppSettingsRepository(applicationContext)
-
         enableEdgeToEdge()
         setContent {
-            val appTheme by settingsRepository.appTheme.collectAsState()
-            val appLanguage by settingsRepository.appLanguage.collectAsState()
+            val appSettings by settingsRepository.settings.collectAsStateWithLifecycle()
 
-            val isDark = when (appTheme) {
+            val isDark = when (appSettings.theme) {
                 AppTheme.SYSTEM -> isSystemInDarkTheme()
                 AppTheme.LIGHT -> false
                 AppTheme.DARK -> true
             }
 
-            val targetLocale = when (appLanguage) {
-                AppLanguage.SYSTEM -> null
-                AppLanguage.EN -> Locale.ENGLISH
-                AppLanguage.RU -> Locale.forLanguageTag("ru")
-            }
-
-            val context = LocalContext.current
-            val localizedContext = remember(context, targetLocale) {
-                if (targetLocale == null) {
-                    context
-                } else {
-                    val config = Configuration(context.resources.configuration)
-                    config.setLocale(targetLocale)
-                    context.createConfigurationContext(config)
-                }
-            }
-
-            CompositionLocalProvider(
-                LocalContext provides localizedContext,
-                LocalConfiguration provides localizedContext.resources.configuration
-            ) {
-                OpenScaleAppTheme(darkTheme = isDark) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) {
-                        MainNavigation()
+            DisposableEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isDark) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (isDark) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                     }
+                )
+                onDispose {}
+            }
+
+            ProvideAppLocale(appSettings.language) {
+                OpenScaleAppTheme(
+                    darkTheme = isDark,
+                    dynamicColor = appSettings.dynamicColor
+                ) {
+                    OpenScaleAppRoot()
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ProvideAppLocale(
+    appLanguage: AppLanguage,
+    content: @Composable () -> Unit
+) {
+    val targetLocale = when (appLanguage) {
+        AppLanguage.SYSTEM -> null
+        AppLanguage.EN -> Locale.ENGLISH
+        AppLanguage.RU -> Locale.forLanguageTag("ru")
+    }
+
+    val context = LocalContext.current
+    val localizedContext = remember(context, targetLocale) {
+        if (targetLocale == null) {
+            context
+        } else {
+            val config = Configuration(context.resources.configuration)
+            config.setLocale(targetLocale)
+            context.createConfigurationContext(config)
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalContext provides localizedContext,
+        LocalConfiguration provides localizedContext.resources.configuration,
+        content = content
+    )
 }
