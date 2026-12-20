@@ -1,5 +1,6 @@
 package com.openscaleapp.ui.components
 
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -235,7 +236,11 @@ fun BleDiagnosticBanners(
                             tint = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Text(
-                            text = stringResource(R.string.error_permissions_required),
+                            text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                stringResource(R.string.error_permissions_required)
+                            } else {
+                                stringResource(R.string.error_permissions_required_legacy)
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )

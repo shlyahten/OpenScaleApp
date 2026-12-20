@@ -92,7 +92,9 @@ class BleScaleScanner @Inject constructor(
         if (!isReceiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
-                addAction(LocationManager.MODE_CHANGED_ACTION)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                    addAction(LocationManager.MODE_CHANGED_ACTION)
+                }
             }
             try {
                 ContextCompat.registerReceiver(
@@ -110,8 +112,7 @@ class BleScaleScanner @Inject constructor(
     override fun hasRequiredPermissions(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
         } else {
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         }
@@ -126,6 +127,10 @@ class BleScaleScanner @Inject constructor(
     }
 
     override fun isLocationEnabled(): Boolean {
+        // Android 12+ scans with neverForLocation, so Location toggle is not required
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return true
+        }
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
         return LocationManagerCompat.isLocationEnabled(locationManager)
     }
@@ -241,8 +246,7 @@ class BleScaleScanner @Inject constructor(
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 arrayOf(
                     Manifest.permission.BLUETOOTH_SCAN,
-                    Manifest.permission.BLUETOOTH_CONNECT,
-                    Manifest.permission.ACCESS_FINE_LOCATION
+                    Manifest.permission.BLUETOOTH_CONNECT
                 )
             } else {
                 arrayOf(

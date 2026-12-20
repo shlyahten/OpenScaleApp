@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
@@ -35,12 +38,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -54,8 +56,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -122,6 +127,7 @@ fun SettingsScreenContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 )
@@ -304,7 +310,6 @@ fun SettingsScreenContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProfileEditorCard(
     profile: UserProfile,
@@ -312,30 +317,24 @@ private fun ProfileEditorCard(
     onSaveProfile: (UserProfile) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
     var selectedGender by remember(profile) { mutableStateOf(profile.gender) }
+    var heightText by remember(profile.heightCm) { mutableStateOf(profile.heightCm.roundToInt().toString()) }
+    var ageText by remember(profile.ageYears) { mutableStateOf(profile.ageYears.toString()) }
 
-    val heightSliderState = remember(profile.heightCm) {
-        SliderState(
-            value = profile.heightCm.coerceIn(120f, 220f),
-            steps = 0,
-            trackRange = 120f..220f
-        )
-    }
-    val ageSliderState = remember(profile.ageYears) {
-        SliderState(
-            value = profile.ageYears.toFloat().coerceIn(12f, 100f),
-            steps = 0,
-            trackRange = 12f..100f
-        )
-    }
+    val parsedHeight = heightText.toIntOrNull()
+    val parsedAge = ageText.toIntOrNull()
+    val isHeightValid = parsedHeight != null && parsedHeight in 100..250
+    val isAgeValid = parsedAge != null && parsedAge in 10..120
+    val isFormValid = isHeightValid && isAgeValid
 
     val draftProfile = UserProfile(
         gender = selectedGender,
-        heightCm = heightSliderState.value.roundToInt().toFloat(),
-        ageYears = ageSliderState.value.roundToInt()
+        heightCm = if (isHeightValid) parsedHeight.toFloat() else profile.heightCm,
+        ageYears = if (isAgeValid) parsedAge else profile.ageYears
     )
 
-    val hasChanges = draftProfile != profile
+    val hasChanges = isFormValid && draftProfile != profile
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -401,63 +400,70 @@ private fun ProfileEditorCard(
                 }
             }
 
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.profile_height),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = stringResource(R.string.profile_height_format, heightSliderState.value.roundToInt()),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Slider(
-                    state = heightSliderState,
-                    onValueChange = { newValue ->
-                        heightSliderState.value = newValue.roundToInt().toFloat()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                OutlinedTextField(
+                    value = heightText,
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(3)
+                        heightText = digits
                     },
-                    onValueChangeFinished = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    label = { Text(stringResource(R.string.profile_height)) },
+                    suffix = { Text(stringResource(R.string.unit_cm)) },
+                    isError = heightText.isNotEmpty() && !isHeightValid,
+                    supportingText = if (heightText.isNotEmpty() && !isHeightValid) {
+                        { Text(stringResource(R.string.profile_height_range_error)) }
+                    } else null,
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    textStyle = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
                 )
-            }
 
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.profile_age),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = stringResource(R.string.profile_years_format, ageSliderState.value.roundToInt()),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Slider(
-                    state = ageSliderState,
-                    onValueChange = { newValue ->
-                        ageSliderState.value = newValue.roundToInt().toFloat()
+                OutlinedTextField(
+                    value = ageText,
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(3)
+                        ageText = digits
                     },
-                    onValueChangeFinished = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    label = { Text(stringResource(R.string.profile_age)) },
+                    suffix = { Text(stringResource(R.string.unit_years)) },
+                    isError = ageText.isNotEmpty() && !isAgeValid,
+                    supportingText = if (ageText.isNotEmpty() && !isAgeValid) {
+                        { Text(stringResource(R.string.profile_age_range_error)) }
+                    } else null,
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            if (isFormValid) {
+                                onSaveProfile(draftProfile)
+                            }
+                        }
+                    ),
+                    textStyle = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
             Button(
-                onClick = { onSaveProfile(draftProfile) },
-                enabled = hasChanges || !showSavedFeedback,
+                onClick = {
+                    focusManager.clearFocus()
+                    onSaveProfile(draftProfile)
+                },
+                enabled = isFormValid && (hasChanges || !showSavedFeedback),
                 shape = ExpressiveShapes.PillShape,
                 modifier = Modifier
                     .fillMaxWidth()

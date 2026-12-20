@@ -136,6 +136,8 @@
     <string name="profile_years_format">%1$d лет</string>
     <string name="profile_height_format">%1$d см</string>
     <string name="profile_standard_weight">Стандартный вес: %1$.1f кг</string>
+    <string name="profile_height_range_error">100–250 см</string>
+    <string name="profile_age_range_error">10–120</string>
 
     <!-- Diagnostics and Testing Tools -->
     <string name="diagnostics_title">Тестирование BLE</string>
@@ -144,7 +146,8 @@
     <string name="error_scan_timeout">Весы не найдены за 30 сек. Встаньте на весы и попробуйте снова.</string>
     <string name="error_bluetooth_disabled">Bluetooth выключен. Включите Bluetooth для взвешивания.</string>
     <string name="error_location_disabled">Службы геолокации отключены. Включите их для поиска BLE-весов.</string>
-    <string name="error_permissions_required">Требуются разрешения Bluetooth и геолокации</string>
+    <string name="error_permissions_required">Требуется разрешение Bluetooth</string>
+    <string name="error_permissions_required_legacy">Требуются разрешения Bluetooth и геолокации</string>
     <string name="error_ble_scanner_unavailable">BLE-сканер недоступен на этом устройстве.</string>
     <string name="error_ble_scan_failed">Ошибка сканирования BLE (код: %1$d).</string>
     <string name="error_ble_start_failed">Не удалось запустить сканирование: %1$s</string>

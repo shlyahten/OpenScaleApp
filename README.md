@@ -1,12 +1,12 @@
 # <img src="docs/icon.png" width="38" align="absmiddle" alt="OpenScaleApp Icon" /> OpenScaleApp
 
 [![GitHub Release](https://img.shields.io/github/v/release/shlyahten/OpenScaleApp?color=0284c7)](https://github.com/shlyahten/OpenScaleApp/releases/latest)
-[![Download APK](https://img.shields.io/badge/Download-APK%20(v2.0.0)-16a34a?logo=android)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.0.0/OpenScaleApp-v2.0.0.apk)
+[![Download APK](https://img.shields.io/badge/Download-APK%20(v2.0.1)-16a34a?logo=android)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.0.1/OpenScaleApp-v2.0.1.apk)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **OpenScaleApp** is a modern, privacy-first, open-source Android application for Bluetooth Low Energy (BLE) smart body fat scales powered by the **Chipsea / OKOK protocol**.
 
-📥 **[Download Latest APK (v2.0.0)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.0.0/OpenScaleApp-v2.0.0.apk)**
+📥 **[Download Latest APK (v2.0.1)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.0.1/OpenScaleApp-v2.0.1.apk)**
 
 ---
 
