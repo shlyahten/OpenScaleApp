@@ -13,8 +13,8 @@ android {
     applicationId = "com.openscaleapp"
     minSdk = 24
     targetSdk = 37
-    versionCode = 5
-    versionName = "2.1.1"
+    versionCode = 6
+    versionName = "2.1.2"
   }
 
   buildTypes {

@@ -52,14 +52,10 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             userProfileRepository.userProfile.collect { profile ->
                 _uiState.update { current ->
-                    if (current.isShowingLatestRecord) {
-                        current.copy(userProfile = profile)
-                    } else {
-                        val recomputed = current.scaleMeasurement?.let {
-                            BodyCompositionCalculator.calculate(it, profile)
-                        }
-                        current.copy(userProfile = profile, bodyComposition = recomputed)
+                    val recomputed = current.scaleMeasurement?.let {
+                        BodyCompositionCalculator.calculate(it, profile)
                     }
+                    current.copy(userProfile = profile, bodyComposition = recomputed)
                 }
             }
         }
@@ -81,9 +77,11 @@ class DashboardViewModel @Inject constructor(
                         }
                     } else if (!current.isScanning && (!hasLiveSessionMeasurement || current.isShowingLatestRecord)) {
                         val delta = CalculateWeightDeltaUseCase(latest, list)
+                        val measurement = latest.toScaleMeasurement()
+                        val recomputed = BodyCompositionCalculator.calculate(measurement, current.userProfile)
                         current.copy(
-                            scaleMeasurement = latest.toScaleMeasurement(),
-                            bodyComposition = latest.bodyComposition,
+                            scaleMeasurement = measurement,
+                            bodyComposition = recomputed,
                             weightDeltaKg = delta,
                             isShowingLatestRecord = true,
                             isScanTimeout = false

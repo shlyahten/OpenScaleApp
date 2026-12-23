@@ -138,8 +138,9 @@ class BodyCompositionCalculatorTest {
 
     @Test
     fun calculate_referenceAdultMale_matchesPeerReviewedVector() {
+        // Standing foot-to-foot Z_ff = 625.0 Ω maps to supine wrist-ankle R_eff = 500.0 Ω (×0.80).
         val result = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 76.65f, impedanceOhm = 500.0f),
+            measurement = measurement(weightKg = 76.65f, impedanceOhm = 625.0f),
             profile = UserProfile(gender = Gender.MALE, heightCm = 178f, ageYears = 31)
         )
 
@@ -189,8 +190,9 @@ class BodyCompositionCalculatorTest {
 
     @Test
     fun calculate_referenceAdultFemale_matchesPeerReviewedVector() {
+        // Standing foot-to-foot Z_ff = 687.5 Ω maps to supine wrist-ankle R_eff = 550.0 Ω (×0.80).
         val result = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 60.0f, impedanceOhm = 550.0f),
+            measurement = measurement(weightKg = 60.0f, impedanceOhm = 687.5f),
             profile = UserProfile(gender = Gender.FEMALE, heightCm = 165f, ageYears = 28)
         )
 
@@ -245,7 +247,7 @@ class BodyCompositionCalculatorTest {
     @Test
     fun calculate_underweightYoungMale_triggersLowBmiBoneMuscleBmr() {
         val result = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 52.0f, impedanceOhm = 680.0f),
+            measurement = measurement(weightKg = 52.0f, impedanceOhm = 850.0f),
             profile = UserProfile(gender = Gender.MALE, heightCm = 178f, ageYears = 22)
         )
 
@@ -266,7 +268,7 @@ class BodyCompositionCalculatorTest {
     @Test
     fun calculate_leanAthleticMale_triggersLowFatHighWaterPerfectMuscleBoneHighBmr() {
         val result = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 78.0f, impedanceOhm = 340.0f),
+            measurement = measurement(weightKg = 78.0f, impedanceOhm = 425.0f),
             profile = UserProfile(gender = Gender.MALE, heightCm = 178f, ageYears = 25)
         )
 
@@ -286,7 +288,7 @@ class BodyCompositionCalculatorTest {
     @Test
     fun calculate_overweightMiddleAgedMale_triggersOverweightLowSmmLowProteinHighVisceral() {
         val result = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 88.0f, impedanceOhm = 520.0f),
+            measurement = measurement(weightKg = 88.0f, impedanceOhm = 650.0f),
             profile = UserProfile(gender = Gender.MALE, heightCm = 175f, ageYears = 45)
         )
 
@@ -306,7 +308,7 @@ class BodyCompositionCalculatorTest {
     @Test
     fun calculate_obeseMale_triggersObeseAlertBmiFatSmmVisceralAndLowBmr() {
         val result = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 112.0f, impedanceOhm = 560.0f),
+            measurement = measurement(weightKg = 112.0f, impedanceOhm = 700.0f),
             profile = UserProfile(gender = Gender.MALE, heightCm = 175f, ageYears = 48)
         )
 
@@ -326,7 +328,7 @@ class BodyCompositionCalculatorTest {
     @Test
     fun calculate_sarcopenicOlderAdult_normalBmiStillFlagsLowMuscleBoneAndAlertSmmVisceral() {
         val result = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 72.0f, impedanceOhm = 760.0f),
+            measurement = measurement(weightKg = 72.0f, impedanceOhm = 950.0f),
             profile = UserProfile(gender = Gender.MALE, heightCm = 172f, ageYears = 75)
         )
 
@@ -344,7 +346,7 @@ class BodyCompositionCalculatorTest {
     @Test
     fun calculate_femaleContrastingProfiles_coverLowHighPerfectAlertStatuses() {
         val leanAthleticFemale = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 56.0f, impedanceOhm = 380.0f),
+            measurement = measurement(weightKg = 56.0f, impedanceOhm = 475.0f),
             profile = UserProfile(gender = Gender.FEMALE, heightCm = 165f, ageYears = 24)
         )
         assertEquals(MetricStatus.LOW, leanAthleticFemale.bodyFatStatus)
@@ -356,7 +358,7 @@ class BodyCompositionCalculatorTest {
         assertConservationInvariants(leanAthleticFemale, 56.0f, Gender.FEMALE)
 
         val underweightPetiteFemale = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 44.0f, impedanceOhm = 700.0f),
+            measurement = measurement(weightKg = 44.0f, impedanceOhm = 875.0f),
             profile = UserProfile(gender = Gender.FEMALE, heightCm = 162f, ageYears = 22)
         )
         assertEquals(BmiCategory.UNDERWEIGHT, underweightPetiteFemale.bmiCategory)
@@ -367,7 +369,7 @@ class BodyCompositionCalculatorTest {
         assertConservationInvariants(underweightPetiteFemale, 44.0f, Gender.FEMALE)
 
         val obeseOlderFemale = BodyCompositionCalculator.calculate(
-            measurement = measurement(weightKg = 92.0f, impedanceOhm = 620.0f),
+            measurement = measurement(weightKg = 92.0f, impedanceOhm = 775.0f),
             profile = UserProfile(gender = Gender.FEMALE, heightCm = 160f, ageYears = 65)
         )
         assertEquals(BmiCategory.OBESE, obeseOlderFemale.bmiCategory)
@@ -621,5 +623,27 @@ class BodyCompositionCalculatorTest {
         assertNull(ranges.bmrMaxKcal)
         assertEquals(16.0f, ranges.bodyFatMin, 0.01f)
         assertEquals(29.9f, ranges.bodyFatMax, 0.01f)
+    }
+
+    @Test
+    fun calculate_chipseaFootToFoot600Ohm_alignsWithExpectedBodyComposition() {
+        val result = BodyCompositionCalculator.calculate(
+            measurement = measurement(weightKg = 75.95f, impedanceOhm = 600.0f),
+            profile = UserProfile(gender = Gender.MALE, heightCm = 178f, ageYears = 31)
+        )
+
+        assertEquals(24.0f, result.bmi, 0.05f)
+        assertEquals(MetricStatus.HEALTHY, result.bmiStatus)
+        assertEquals(MetricStatus.HEALTHY, result.obesityDegreeStatus)
+        assertEquals(21.7f, result.bodyFatRate!!, 0.1f)
+        assertEquals(16.5f, result.fatMassKg!!, 0.1f)
+        assertEquals(59.46f, result.leanMassKg!!, 0.1f)
+        assertEquals(56.1f, result.muscleMassKg!!, 0.15f)
+        assertEquals(73.9f, result.muscleRate!!, 0.2f)
+        assertEquals(3.3f, result.boneMassKg!!, 0.1f)
+        assertEquals(1654.3f, result.bmrKcal!!, 1.0f)
+        assertEquals(MetricStatus.HEALTHY, result.bmrStatus)
+        assertEquals(MetricStatus.HEALTHY, result.proteinStatus)
+        assertConservationInvariants(result, 75.95f, Gender.MALE)
     }
 }

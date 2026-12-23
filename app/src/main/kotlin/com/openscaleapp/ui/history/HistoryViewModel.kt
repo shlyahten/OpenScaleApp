@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.openscaleapp.domain.model.WeighInRecord
 import com.openscaleapp.domain.repository.HistoryRepository
 import com.openscaleapp.domain.repository.ProfileRepository
+import com.openscaleapp.domain.usecase.BodyCompositionCalculator
 import com.openscaleapp.domain.usecase.CalculateWeightDeltaUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.SimpleDateFormat
@@ -35,8 +36,13 @@ class HistoryViewModel @Inject constructor(
         searchQuery,
         selectedFilter
     ) { allRecords, profile, query, filter ->
-        val deltaMap = CalculateWeightDeltaUseCase.calculateDeltaMap(allRecords)
-        val filtered = allRecords.filter { record ->
+        val recalculated = allRecords.map { record ->
+            record.copy(
+                bodyComposition = BodyCompositionCalculator.calculate(record.toScaleMeasurement(), profile)
+            )
+        }
+        val deltaMap = CalculateWeightDeltaUseCase.calculateDeltaMap(recalculated)
+        val filtered = recalculated.filter { record ->
             val matchesFilter = when (filter) {
                 HistoryFilter.ALL -> true
                 HistoryFilter.BIOIMPEDANCE -> record.impedanceOhm > 0f

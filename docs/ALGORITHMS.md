@@ -1,5 +1,7 @@
 # Body Composition Calculation Algorithms
 
+**Starting with v2.1.2**, OpenScaleApp applies a foot-to-foot → wrist-ankle geometry calibration factor (`0.80`) and automatically recalculates historical records on load/display using the current formula and user profile.
+
 Starting with **v2.1.0**, **OpenScaleApp** replaces the reverse-engineered Chipsea/OKOK (`CsAlgoBuilder`) polynomials and hardcoded status labels with **peer-reviewed single-frequency (50 kHz) bioelectrical impedance analysis (BIA)** equations, 4-compartment (4C) mass-conservation identities, and sex- and age-adjusted clinical status thresholds.
 
 Source implementations:
@@ -21,14 +23,16 @@ Source implementations:
 
 If $W$ or $H$ is non-finite or $\le 0$, `bmi` returns `0f`, `bmiCategory = NORMAL`, `bmiStatus = HEALTHY`, and all BIA fields return `null`. If $W$ and $H$ are valid but $Z \le 0$, non-finite, or $A \le 0$, only BMI is computed and all BIA fields return `null`.
 
-### Effective Resistance Guard ($R_{\text{eff}}$)
-Sun et al. (2003) FFM equations contain both $+a(H^2 / R)$ and $+bR$, which reaches a non-monotonic minimum near $R_{\min} = \sqrt{a/b}\cdot H \approx 6.593\cdot H$. To prevent non-physical reversals at extreme impedance readings and protect against short/open-circuit spikes:
+### Effective Resistance Guard & Foot-to-Foot Calibration ($R_{\text{eff}}$)
+Chipsea/OKOK scales measure standing **foot-to-foot** impedance magnitude ($Z_{\text{ff}}$, commonly `~550–620 Ω` for adults, and frequently emitted as `0x1770` = `600.0 Ω` on some Chipsea firmware revisions), whereas Sun et al. (2003) and Janssen et al. (2000) were calibrated on supine tetrapolar **wrist-to-ankle** resistance ($R_{\text{wa}} \approx 460\text{–}490\ \Omega$ for a 178 cm / 76 kg male).
 
-$$R_{\text{eff}} = \operatorname{clamp}\!\bigl(Z,\; 250.0,\; \max(250.0,\; \min(1100.0,\; 6.5 \cdot H))\bigr)$$
+A geometry calibration factor `0.80` converts $Z_{\text{ff}}$ to equivalent $R_{\text{wa}}$ before clamping:
+
+$$R_{\text{eff}} = \operatorname{clamp}\!\bigl(0.80 \cdot Z,\; 250.0,\; \max(250.0,\; \min(1100.0,\; 6.5 \cdot H))\bigr)$$
 
 $$\text{RI} = \frac{H^2}{R_{\text{eff}}} \quad [\text{cm}^2/\Omega]$$
 
-For $H \ge 169.3\text{ cm}$, $R_{\text{eff}}$ spans the full $[250,\; 1100]\ \Omega$ window while guaranteeing $\partial\text{FFM}/\partial Z < 0$ across all valid inputs.
+Sun et al. (2003) FFM equations contain both $+a(H^2 / R)$ and $+bR$, which reaches a non-monotonic minimum near $R_{\min} = \sqrt{a/b}\cdot H \approx 6.593\cdot H$. The clamp preserves strict monotonicity ($\partial\text{FFM}/\partial Z < 0$) and protects against short/open-circuit spikes. For $Z = 600.0\ \Omega$, $R_{\text{eff}} = 480.0\ \Omega$ (`BF% ≈ 21.7%`, `FFM ≈ 59.5 kg` for a 75.95 kg, 178 cm, 31 y male).
 
 ---
 

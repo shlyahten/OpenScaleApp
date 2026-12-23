@@ -34,6 +34,17 @@ object BodyCompositionCalculator {
     private const val MIN_RESISTANCE_OHM = 250.0f
     private const val MAX_RESISTANCE_CAP_OHM = 1100.0f
 
+    /**
+     * Geometry calibration factor converting standing foot-to-foot impedance magnitude (`Z_ff`)
+     * from Chipsea/OKOK scales into equivalent supine tetrapolar wrist-to-ankle resistance
+     * (`R_wa`) expected by Sun et al. (2003) and Janssen et al. (2000).
+     *
+     * Example: typical standing `Z_ff = 600 Ω` (also commonly emitted as `0x1770` on Chipsea
+     * foot-pad scales) maps to `R_eff = 480 Ω`, matching reference adult whole-body resistance
+     * (~460–490 Ω for a 178 cm / 76 kg male; BF% ≈ 21.7%, FFM ≈ 59.5 kg).
+     */
+    private const val FOOT_TO_FOOT_RESISTANCE_FACTOR = 0.80f
+
     fun calculate(measurement: ScaleMeasurement, profile: UserProfile): BodyComposition {
         val weightKg = measurement.weightKg
         val heightCm = profile.heightCm
@@ -86,12 +97,15 @@ object BodyCompositionCalculator {
         val isMale = gender == Gender.MALE
         val sexIndicator = if (isMale) 1 else 0
 
-        // Effective resistance guard: Sun et al. (2003) FFM equations contain +a*(H^2/R) + b*R,
-        // reaching a non-monotonic minimum near R_min = sqrt(a/b)*H ≈ 6.593*H. Clamping R_eff to
-        // [250 Ω, max(250 Ω, min(1100 Ω, 6.5*H))] preserves strict monotonicity (dFFM/dZ < 0)
-        // and protects against short-circuit / open-circuit extremes.
+        // Effective resistance guard:
+        // 1) Convert standing foot-to-foot impedance `Z_ff` to equivalent wrist-to-ankle resistance.
+        // 2) Sun et al. (2003) FFM equations contain +a*(H^2/R) + b*R, reaching a non-monotonic
+        //    minimum near R_min = sqrt(a/b)*H ≈ 6.593*H. Clamping R_eff to
+        //    [250 Ω, max(250 Ω, min(1100 Ω, 6.5*H))] preserves strict monotonicity (dFFM/dZ < 0)
+        //    and protects against short-circuit / open-circuit extremes.
+        val calibratedResistance = impedanceOhm * FOOT_TO_FOOT_RESISTANCE_FACTOR
         val maxR = maxOf(MIN_RESISTANCE_OHM, minOf(MAX_RESISTANCE_CAP_OHM, 6.5f * heightCm))
-        val rEff = impedanceOhm.coerceIn(MIN_RESISTANCE_OHM, maxR)
+        val rEff = calibratedResistance.coerceIn(MIN_RESISTANCE_OHM, maxR)
         val impedanceIndex = (heightCm * heightCm) / rEff // cm^2 / Ohm
 
         // 2. Fat-Free Mass (Sun et al., Am J Clin Nutr 2003;77:331–340; ages 12–94 y, 4C ref),
