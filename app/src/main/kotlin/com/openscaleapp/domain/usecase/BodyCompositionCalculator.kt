@@ -8,8 +8,30 @@ import com.openscaleapp.domain.model.ScaleMeasurement
 import com.openscaleapp.domain.model.UserProfile
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.round
+import kotlin.math.roundToInt
 
+/**
+ * Computes body composition metrics from scale weight (`kg`), single-frequency (`50 kHz`)
+ * foot-to-foot bioelectrical impedance magnitude (`Ω`), and user anthropometrics using
+ * peer-reviewed equations and 4-compartment conservation bounds.
+ *
+ * Device & modeling assumptions / limitations:
+ * - Chipsea/OKOK BLE broadcasts report 50 kHz impedance magnitude `|Z|` without separating
+ *   resistance `R` and reactance `Xc` (typical human 50 kHz phase angle `5–7°`, so `R ≈ Z`
+ *   within `< 0.7%`).
+ * - Standing foot-to-foot impedance (`Z_ff`) correlates well with supine wrist-ankle resistance
+ *   (`R_wa`) used to calibrate Sun et al. (2003) and Janssen et al. (2000), but can introduce
+ *   individual bias in subjects with disproportionate upper/lower-body muscle distribution,
+ *   altered hydration, or high plantar skin resistance.
+ * - `visceralFat` and `bodyAge` are documented screening/translational proxies (no waist
+ *   circumference or DXA/CT VAT is available), and `boneMassKg` is a 4C proportional FFM
+ *   estimate rather than a DXA bone mineral density measurement.
+ */
 object BodyCompositionCalculator {
+
+    private const val MIN_RESISTANCE_OHM = 250.0f
+    private const val MAX_RESISTANCE_CAP_OHM = 1100.0f
 
     fun calculate(measurement: ScaleMeasurement, profile: UserProfile): BodyComposition {
         val weightKg = measurement.weightKg
@@ -18,19 +40,27 @@ object BodyCompositionCalculator {
         val gender = profile.gender
         val impedanceOhm = measurement.impedanceOhm
 
-        // 1. BMI calculation
-        val heightM = heightCm / 100.0f
-        val bmi = if (heightM > 0f && weightKg > 0f) {
+        val hasValidBody = weightKg.isFinite() && weightKg > 0f &&
+            heightCm.isFinite() && heightCm > 0f
+
+        // 1. BMI & WHO adult classification (WHO Tech Rep Ser 894, 2000).
+        // Returns 0f / NORMAL / HEALTHY when weight or height is non-finite or non-positive.
+        val heightM = if (hasValidBody) heightCm / 100.0f else 0f
+        val bmi = if (hasValidBody) {
             roundToOneDecimal(weightKg / (heightM * heightM))
         } else {
             0f
         }
 
-        val bmiCategory = when {
-            bmi < 18.5f -> BmiCategory.UNDERWEIGHT
-            bmi < 25.0f -> BmiCategory.NORMAL
-            bmi < 30.0f -> BmiCategory.OVERWEIGHT
-            else -> BmiCategory.OBESE
+        val bmiCategory = if (!hasValidBody) {
+            BmiCategory.NORMAL
+        } else {
+            when {
+                bmi < 18.5f -> BmiCategory.UNDERWEIGHT
+                bmi < 25.0f -> BmiCategory.NORMAL
+                bmi < 30.0f -> BmiCategory.OVERWEIGHT
+                else -> BmiCategory.OBESE
+            }
         }
 
         val bmiStatus = when (bmiCategory) {
@@ -40,7 +70,9 @@ object BodyCompositionCalculator {
             BmiCategory.OBESE -> MetricStatus.ALERT
         }
 
-        val hasImpedance = impedanceOhm > 0f && weightKg > 0f && heightCm > 0f && ageYears > 0
+        val hasImpedance = hasValidBody &&
+            impedanceOhm.isFinite() && impedanceOhm > 0f &&
+            ageYears > 0
 
         if (!hasImpedance) {
             return BodyComposition(
@@ -51,167 +83,223 @@ object BodyCompositionCalculator {
         }
 
         val isMale = gender == Gender.MALE
-        val sexByte = if (isMale) 1 else 0
+        val sexIndicator = if (isMale) 1 else 0
 
-        // 2. Body Fat % (CsAlgoBuilder.getBFR_Raw & getBFR) and Fat Mass (getFM)
-        val rawFatMass = if (isMale) {
-            (heightCm * -0.3315f) + (weightKg * 0.6216f) + (ageYears * 0.0183f) + (impedanceOhm * 0.0085f) + 22.554f
-        } else {
-            (heightCm * -0.3332f) + (weightKg * 0.7509f) + (ageYears * 0.0196f) + (impedanceOhm * 0.0072f) + 22.7193f
-        }
-        val rawBfr = (rawFatMass / weightKg) * 100.0f
-        val clampedFatRate = rawBfr.coerceIn(5.0f, 45.0f)
-        val bodyFatRate = roundToOneDecimal(clampedFatRate)
-        val bfrScale2 = roundToTwoDecimals(clampedFatRate)
-        val calculatedFatMass = (bfrScale2 * weightKg) / 100.0f
-        val fatMassKg = roundToOneDecimal(calculatedFatMass)
+        // Effective resistance guard: Sun et al. (2003) FFM equations contain +a*(H^2/R) + b*R,
+        // reaching a non-monotonic minimum near R_min = sqrt(a/b)*H ≈ 6.593*H. Clamping R_eff to
+        // [250 Ω, max(250 Ω, min(1100 Ω, 6.5*H))] preserves strict monotonicity (dFFM/dZ < 0)
+        // and protects against short-circuit / open-circuit extremes.
+        val maxR = maxOf(MIN_RESISTANCE_OHM, minOf(MAX_RESISTANCE_CAP_OHM, 6.5f * heightCm))
+        val rEff = impedanceOhm.coerceIn(MIN_RESISTANCE_OHM, maxR)
+        val impedanceIndex = (heightCm * heightCm) / rEff // cm^2 / Ohm
 
-        val bodyFatStatus = if (isMale) {
-            when {
-                bodyFatRate < 11.0f -> MetricStatus.LOW
-                bodyFatRate <= 17.0f -> MetricStatus.HEALTHY
-                bodyFatRate <= 27.0f -> MetricStatus.HIGH
-                else -> MetricStatus.ALERT
-            }
+        // 2. Fat-Free Mass (Sun et al., Am J Clin Nutr 2003;77:331–340; ages 12–94 y, 4C ref),
+        // Body Fat % and Fat Mass with ACSM essential-fat lower bound & exact W = FM + FFM conservation.
+        val rawFfm = if (isMale) {
+            -10.678f + (0.262f * weightKg) + (0.652f * impedanceIndex) + (0.015f * rEff)
         } else {
-            when {
-                bodyFatRate < 21.0f -> MetricStatus.LOW
-                bodyFatRate <= 28.0f -> MetricStatus.HEALTHY
-                bodyFatRate <= 40.0f -> MetricStatus.HIGH
-                else -> MetricStatus.ALERT
-            }
+            -9.529f + (0.168f * weightKg) + (0.696f * impedanceIndex) + (0.016f * rEff)
         }
+        val rawBfPercent = ((weightKg - rawFfm) / weightKg) * 100.0f
+        val minBfPercent = if (isMale) 3.0f else 8.0f
+        val clampedBfPercent = rawBfPercent.coerceIn(minBfPercent, 65.0f)
+
+        val bfFraction = clampedBfPercent / 100.0f
+        val fatMassRaw = weightKg * bfFraction
+        val ffmRaw = weightKg - fatMassRaw // exact conservation: fatMassRaw + ffmRaw == weightKg
+
+        val bodyFatRate = roundToOneDecimal(clampedBfPercent)
+        val fatMassKg = roundToOneDecimal(fatMassRaw)
+        val leanMassKg = roundToTwoDecimals(ffmRaw)
+
+        // Age- & sex-adjusted body fat thresholds: Gallagher et al. (Am J Clin Nutr 2000;72:694–701)
+        // for adults >= 18 y, and McCarthy et al. (Int J Obes 2006) adolescent approximation for < 18 y.
+        val bodyFatStatus = computeBodyFatStatus(isMale, ageYears, clampedBfPercent)
         val fatMassStatus = bodyFatStatus
 
-        // Weight Without Fat (CsAlgoBuilder.getLBM)
-        val leanMassKg = roundToTwoDecimals((weightKg - calculatedFatMass).coerceAtLeast(0f))
-
-        // 3. Muscle Mass (CsAlgoBuilder.getSLM_Raw) and Muscle % (CsAlgoBuilder.getSLMPercent)
-        val slmRaw = if (rawBfr > 45.0f) {
-            (weightKg - (0.45f * weightKg)) - 4.0f
-        } else if (rawBfr < 5.0f) {
-            (weightKg - (0.05f * weightKg)) - 1.0f
+        // 3. Total Body Water (Sun et al., Am J Clin Nutr 2003;77:331–340; ages 12–94 y;
+        // extrapolated for ages < 12 y rather than returning 0). Bounded to physiological FFM
+        // hydration [0.55, 0.82] (Wang et al., Am J Physiol 1999) so TBW + TotalMineral <= FFM.
+        val rawTbw = if (isMale) {
+            1.20f + (0.45f * impedanceIndex) + (0.18f * weightKg)
         } else {
-            val f5 = if (isMale) {
-                (((heightCm * 0.2867f) + (weightKg * 0.3894f)) - (ageYears * 0.0408f)) - (impedanceOhm * 0.01235f) - 15.7665f
-            } else {
-                (((heightCm * 0.3186f) + (weightKg * 0.1934f)) - (ageYears * 0.0206f)) - (impedanceOhm * 0.0132f) - 16.4556f
-            }
-            f5.coerceIn(20.0f, 70.0f)
+            3.75f + (0.45f * impedanceIndex) + (0.11f * weightKg)
         }
-        val slmScale2 = roundToTwoDecimals(slmRaw)
-        val muscleMassKg = roundToOneDecimal(slmRaw)
-        val rawMusclePercent = (slmRaw / weightKg) * 100.0f
-        val muscleRate = roundToOneDecimal(rawMusclePercent)
-        val muscleStatus = MetricStatus.HEALTHY
+        val tbwKg = rawTbw.coerceIn(0.55f * ffmRaw, 0.82f * ffmRaw)
+        val waterMassKg = roundToOneDecimal(tbwKg)
+        val tbwPercent = (tbwKg / weightKg) * 100.0f
+        val waterRate = roundToOneDecimal(tbwPercent)
 
-        // 4. Skeletal Muscle Mass (CsAlgoBuilder.getGuMuscle) and Skeletal Muscle %
-        val rawGuMuscle = ((((heightCm * 0.2573f) + (weightKg * 0.1745f)) - (ageYears * 0.0161f)) + (sexByte * 2.4269f)) - (impedanceOhm * 0.017f) - 20.2165f
-        val clampedGuMuscle = rawGuMuscle.coerceIn(20.0f, 70.0f)
-        val skeletalMuscleKg = roundToOneDecimal(clampedGuMuscle)
-        val skeletalMuscleRate = roundToOneDecimal((clampedGuMuscle / weightKg) * 100.0f)
+        // Clinical TBW% norms (Watson et al. 1980 / Chumlea et al. 2001).
+        val waterStatus = if (isMale) {
+            when {
+                tbwPercent < 50.0f -> MetricStatus.LOW
+                tbwPercent <= 65.0f -> MetricStatus.HEALTHY
+                else -> MetricStatus.HIGH
+            }
+        } else {
+            when {
+                tbwPercent < 45.0f -> MetricStatus.LOW
+                tbwPercent <= 60.0f -> MetricStatus.HEALTHY
+                else -> MetricStatus.HIGH
+            }
+        }
 
+        // 4. Bone Mineral Content (4C molecular FFM model: Wang et al. 1999 / Brozek et al. 1963).
+        // Osseous mineral averages 5.6% of FFM (non-osseous mineral averages 1.2% of FFM).
+        // Limitation: single-frequency BIA cannot measure BMD (DXA T-score/Z-score).
+        val bmcKg = 0.056f * ffmRaw
+        val boneMassKg = roundToOneDecimal(bmcKg)
+
+        val standardWeightKg = profile.standardWeightKg
+        val pediatricScale = if (ageYears < 16) 0.85f else 1.0f
+        val ffmRef = standardWeightKg * (if (isMale) 0.82f else 0.74f)
+        val bmcRef = 0.056f * ffmRef * pediatricScale
+        val bmcRatio = if (bmcRef > 0f) bmcKg / bmcRef else 1.0f
+        val boneMassStatus = when {
+            bmcRatio < 0.85f -> MetricStatus.LOW
+            bmcRatio <= 1.10f -> MetricStatus.HEALTHY
+            else -> MetricStatus.PERFECT
+        }
+
+        // 5. Soft Lean Mass (3-compartment identity SLM = FFM - BMC; Heymsfield et al. 2015).
+        // Guarantees SLM + BMC == FFM.
+        val slmKg = (ffmRaw - bmcKg).coerceAtLeast(0f)
+        val muscleMassKg = roundToOneDecimal(slmKg)
+        val muscleRate = roundToOneDecimal((slmKg / weightKg) * 100.0f)
+
+        // Height-normalized Soft Lean Mass Index (SLMI = 0.944 * FFMI):
+        // Schutz et al. (Int J Obes 2002;26:953–960) & ESPEN Cederholm et al. (Clin Nutr 2015).
+        val slmi = slmKg / (heightM * heightM)
+        val muscleStatus = if (isMale) {
+            when {
+                slmi < 16.0f * pediatricScale -> MetricStatus.LOW
+                slmi <= 18.7f * pediatricScale -> MetricStatus.HEALTHY
+                else -> MetricStatus.PERFECT
+            }
+        } else {
+            when {
+                slmi < 14.2f * pediatricScale -> MetricStatus.LOW
+                slmi <= 15.9f * pediatricScale -> MetricStatus.HEALTHY
+                else -> MetricStatus.PERFECT
+            }
+        }
+
+        // 6. Skeletal Muscle Mass (Janssen et al., J Appl Physiol 2000;89:465–471; adult MRI ref,
+        // extrapolated for ageYears < 18), bounded to [0, SLM] for 3C consistency.
+        val rawSmm = (0.401f * impedanceIndex) + (3.825f * sexIndicator) - (0.071f * ageYears) + 5.102f
+        val smmKg = rawSmm.coerceIn(0f, slmKg)
+        val skeletalMuscleKg = roundToOneDecimal(smmKg)
+        val smmPercent = (smmKg / weightKg) * 100.0f
+        val skeletalMuscleRate = roundToOneDecimal(smmPercent)
+
+        // NHANES III sarcopenia cutoffs (Janssen et al., J Am Geriatr Soc 2002;50:889–896).
         val skeletalMuscleStatus = if (isMale) {
             when {
-                skeletalMuscleRate < 26.0f -> MetricStatus.LOW
-                skeletalMuscleRate < 31.0f -> MetricStatus.HEALTHY
-                skeletalMuscleRate < 39.0f -> MetricStatus.HEALTHY
+                smmPercent < 31.0f -> MetricStatus.ALERT
+                smmPercent < 37.0f -> MetricStatus.LOW
+                smmPercent < 44.0f -> MetricStatus.HEALTHY
                 else -> MetricStatus.PERFECT
             }
         } else {
             when {
-                skeletalMuscleRate < 21.0f -> MetricStatus.LOW
-                skeletalMuscleRate < 25.0f -> MetricStatus.HEALTHY
-                skeletalMuscleRate < 30.0f -> MetricStatus.HEALTHY
+                smmPercent < 22.0f -> MetricStatus.ALERT
+                smmPercent < 28.0f -> MetricStatus.LOW
+                smmPercent < 35.0f -> MetricStatus.HEALTHY
                 else -> MetricStatus.PERFECT
             }
         }
 
-        // 5. Body Water % (CsAlgoBuilder.getTFR) and Water weight
-        val rawWaterPercent = if (ageYears > 17) {
-            val f3 = if (isMale) {
-                ((heightCm * 0.0939f + weightKg * 0.3758f) - (ageYears * 0.0032f)) - (impedanceOhm * 0.006925f)
-            } else {
-                ((heightCm * 0.0877f + weightKg * 0.2973f) + (ageYears * 0.0128f)) - (impedanceOhm * 0.00603f)
+        // 7. Body Protein % (4C molecular conservation: Wang et al., Am J Physiol 1999;276:E995–E1003).
+        // Total mineral = 5.6% osseous + 1.2% non-osseous = 6.8% of FFM -> Protein = 0.932*FFM - TBW.
+        val proteinMassKg = (0.932f * ffmRaw - tbwKg).coerceAtLeast(0f)
+        val proteinPercent = (proteinMassKg / weightKg) * 100.0f
+        val proteinRate = roundToOneDecimal(proteinPercent)
+        val proteinStatus = if (isMale) {
+            when {
+                proteinPercent < 13.5f -> MetricStatus.LOW
+                proteinPercent <= 18.0f -> MetricStatus.HEALTHY
+                else -> MetricStatus.PERFECT
             }
-            val f4 = if (isMale) 0.097f else 0.5175f
-            val p = ((f3 + f4) / weightKg) * 100.0f
-            p.coerceIn(20.0f, 85.0f)
-        } else 0f
-        val waterRate = roundToOneDecimal(rawWaterPercent)
-        val waterMassKg = roundToOneDecimal((rawWaterPercent * weightKg) / 100.0f)
-        val waterStatus = MetricStatus.HEALTHY
-
-        // 6. Visceral Fat (CsAlgoBuilder.getVFR)
-        val visceralFatVal = if (ageYears > 17) {
-            val f3 = if (isMale) {
-                (heightCm * -0.2675f) + (weightKg * 0.42f) + (ageYears * 0.1462f) + (impedanceOhm * 0.0123f)
-            } else {
-                (heightCm * -0.1651f) + (weightKg * 0.2628f) + (ageYears * 0.0649f) + (impedanceOhm * 0.0024f)
-            }
-            val f4 = if (isMale) 13.9871f else 12.3445f
-            val f5 = f3 + f4
-            var f6 = f5.toInt().toFloat()
-            if (f5 - f6 >= 0.5f) {
-                f6 += 0.5f
-            }
-            f6.coerceIn(1.0f, 59.0f)
-        } else 0f
-        val visceralFat = roundToOneDecimal(visceralFatVal)
-        val visceralFatStatus = when {
-            visceralFat < 1.0f -> MetricStatus.LOW
-            visceralFat <= 9.0f -> MetricStatus.HEALTHY
-            visceralFat <= 14.0f -> MetricStatus.HIGH
-            else -> MetricStatus.ALERT
-        }
-
-        // 7. Bone Mass (CsAlgoBuilder.getMSW)
-        val rawBoneMass = (weightKg - calculatedFatMass) - slmScale2
-        val boneMassKg = roundToOneDecimal(rawBoneMass.coerceIn(1.0f, 4.0f))
-        val boneMassStatus = MetricStatus.PERFECT
-
-        // 8. Metabolism BMR (CsAlgoBuilder.getBMR)
-        val rawBmr = if (isMale) {
-            (((heightCm * 7.5037f) + (weightKg * 13.1523f)) - (ageYears * 4.3376f)) - (impedanceOhm * 0.3486f) - 311.7751f
         } else {
-            (((heightCm * 7.5432f) + (weightKg * 9.9474f)) - (ageYears * 3.4382f)) - (impedanceOhm * 0.309f) - 288.2821f
+            when {
+                proteinPercent < 12.0f -> MetricStatus.LOW
+                proteinPercent <= 16.0f -> MetricStatus.HEALTHY
+                else -> MetricStatus.PERFECT
+            }
         }
-        val bmrKcal = roundToOneDecimal(rawBmr)
-        val bmrStatus = MetricStatus.HIGH
 
-        // 9. Protein % (CsAlgoBuilder.getProtein: getSLMPercent - getTFR)
-        val proteinRate = roundToOneDecimal((rawMusclePercent - rawWaterPercent).coerceAtLeast(0f))
-        val proteinStatus = MetricStatus.HEALTHY
+        // 8. Basal Metabolic Rate (Katch-McArdle 1996 / Cunningham 1980 using BIA-derived FFM).
+        val bmrRaw = 370.0f + (21.6f * ffmRaw)
+        val bmrKcal = roundToOneDecimal(bmrRaw)
 
-        // 10. Obesity Degree % (CsAlgoBuilder.calOD)
-        val standardWeight = if (isMale) (heightCm - 80f) * 0.7f else (heightCm - 70f) * 0.6f
-        val rawObesityDegree = if (standardWeight > 0f) {
-            ((weightKg - standardWeight) / standardWeight) * 100.0f
-        } else 0f
+        // Benchmark predicted BMR (±10% agreement band; Frankenfield et al., J Am Diet Assoc 2005):
+        // - Adults >= 18 y: Mifflin-St Jeor (Am J Clin Nutr 1990;51:241–247)
+        // - Adolescents 10..17 y: Schofield (Hum Nutr Clin Nutr 1985;39S1:5–41) / FAO/WHO/UNU
+        // - Children < 10 y: null (neither benchmark applies)
+        val bmrExpected = when {
+            ageYears >= 18 -> {
+                val sexOffset = if (isMale) 5.0f else -161.0f
+                (10.0f * weightKg) + (6.25f * heightCm) - (5.0f * ageYears) + sexOffset
+            }
+            ageYears >= 10 -> {
+                if (isMale) {
+                    (17.686f * weightKg) + 658.2f
+                } else {
+                    (13.384f * weightKg) + 692.6f
+                }
+            }
+            else -> null
+        }
+        val bmrStatus = bmrExpected?.let { expected ->
+            val bmrRatio = bmrRaw / expected.coerceAtLeast(1.0f)
+            when {
+                bmrRatio < 0.90f -> MetricStatus.LOW
+                bmrRatio <= 1.10f -> MetricStatus.HEALTHY
+                else -> MetricStatus.HIGH
+            }
+        }
+
+        // 9. Obesity Degree % relative to WHO BMI=22.0 standard weight.
+        // Status aligns 1:1 with WHO BMI category to eliminate boundary rounding drift.
+        val rawObesityDegree = if (standardWeightKg > 0f) {
+            ((weightKg - standardWeightKg) / standardWeightKg) * 100.0f
+        } else {
+            0f
+        }
         val obesityDegree = roundToOneDecimal(rawObesityDegree)
-        val obesityDegreeStatus = when {
-            obesityDegree < -10f -> MetricStatus.LOW
-            obesityDegree <= 10f -> MetricStatus.HEALTHY
-            obesityDegree <= 20f -> MetricStatus.OVERWEIGHT
-            else -> MetricStatus.ALERT
+        val obesityDegreeStatus = bmiStatus
+
+        // 10. Visceral Fat Index (screening proxy on 1–59 scale ≈ VFA / 10 cm^2; adults >= 18 y only).
+        // Limitation: direct VAT requires CT/MRI/DXA or waist circumference; not defined for < 18 y.
+        val visceralFat = if (ageYears >= 18) {
+            val rawVfr = if (isMale) {
+                (0.40f * bmi) + (0.15f * clampedBfPercent) + (0.08f * ageYears) - 6.5f
+            } else {
+                (0.32f * bmi) + (0.10f * clampedBfPercent) + (0.06f * ageYears) - 6.0f
+            }
+            val halfStepped = round(rawVfr * 2.0f) / 2.0f
+            roundToOneDecimal(halfStepped.coerceIn(1.0f, 59.0f))
+        } else {
+            null
+        }
+        val visceralFatStatus = visceralFat?.let { vfr ->
+            when {
+                vfr <= 9.5f -> MetricStatus.HEALTHY
+                vfr <= 14.5f -> MetricStatus.HIGH
+                else -> MetricStatus.ALERT
+            }
         }
 
-        // 11. Biological Body Age (CsAlgoBuilder.getBodyAge)
-        val bodyAge = if (ageYears > 17) {
-            val f2 = if (isMale) {
-                (heightCm * -0.7471f) + (weightKg * 0.9161f) + (ageYears * 0.4184f) + (impedanceOhm * 0.0517f) + 54.2267f
-            } else {
-                (heightCm * -1.1165f) + (weightKg * 1.5784f) + (ageYears * 0.4615f) + (impedanceOhm * 0.0415f) + 83.2548f
-            }
-            var i2 = f2.toInt()
-            if (i2 - ageYears > 10) {
-                i2 = ageYears + 10
-            } else if (ageYears - i2 > 10) {
-                i2 = ageYears - 10
-            }
-            i2.coerceIn(18, 80)
+        // 11. Metabolic / Physiological Body Age (translational wellness proxy; adults >= 18 y only).
+        // Compares Katch-McArdle BMR vs Mifflin-St Jeor reference and BF% vs Gallagher midpoint.
+        val bodyAge = if (ageYears >= 18 && bmrExpected != null) {
+            val deltaBmr = (bmrExpected - bmrRaw) / bmrExpected.coerceAtLeast(1.0f)
+            val bfMidpoint = healthyBodyFatMidpoint(isMale, ageYears)
+            val bodyAgeRaw = ageYears + (30.0f * deltaBmr) + (0.5f * (clampedBfPercent - bfMidpoint))
+            bodyAgeRaw.roundToInt().coerceIn(ageYears - 15, ageYears + 15).coerceIn(18, 120)
         } else {
-            ageYears
+            null
         }
 
         return BodyComposition(
@@ -246,11 +334,56 @@ object BodyCompositionCalculator {
         )
     }
 
+    private fun computeBodyFatStatus(
+        isMale: Boolean,
+        ageYears: Int,
+        bfPercent: Float
+    ): MetricStatus {
+        val (lowUpper, healthyUpper, highUpper) = if (isMale) {
+            when {
+                ageYears < 18 -> Triple(10.0f, 20.0f, 25.0f)
+                ageYears < 40 -> Triple(8.0f, 20.0f, 25.0f)
+                ageYears < 60 -> Triple(11.0f, 22.0f, 28.0f)
+                else -> Triple(13.0f, 25.0f, 30.0f)
+            }
+        } else {
+            when {
+                ageYears < 18 -> Triple(16.0f, 30.0f, 35.0f)
+                ageYears < 40 -> Triple(21.0f, 33.0f, 39.0f)
+                ageYears < 60 -> Triple(23.0f, 34.0f, 40.0f)
+                else -> Triple(24.0f, 36.0f, 42.0f)
+            }
+        }
+
+        return when {
+            bfPercent < lowUpper -> MetricStatus.LOW
+            bfPercent < healthyUpper -> MetricStatus.HEALTHY
+            bfPercent < highUpper -> MetricStatus.HIGH
+            else -> MetricStatus.ALERT
+        }
+    }
+
+    private fun healthyBodyFatMidpoint(isMale: Boolean, ageYears: Int): Float = if (isMale) {
+        when {
+            ageYears < 40 -> 14.0f
+            ageYears < 60 -> 16.5f
+            else -> 19.0f
+        }
+    } else {
+        when {
+            ageYears < 40 -> 27.0f
+            ageYears < 60 -> 28.5f
+            else -> 30.0f
+        }
+    }
+
     private fun roundToOneDecimal(value: Float): Float {
+        if (!value.isFinite()) return 0f
         return BigDecimal(value.toDouble()).setScale(1, RoundingMode.HALF_UP).toFloat()
     }
 
     private fun roundToTwoDecimals(value: Float): Float {
+        if (!value.isFinite()) return 0f
         return BigDecimal(value.toDouble()).setScale(2, RoundingMode.HALF_UP).toFloat()
     }
 }

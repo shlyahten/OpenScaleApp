@@ -1,12 +1,12 @@
 # <img src="docs/icon.png" width="38" align="absmiddle" alt="OpenScaleApp Icon" /> OpenScaleApp
 
 [![GitHub Release](https://img.shields.io/github/v/release/shlyahten/OpenScaleApp?color=0284c7)](https://github.com/shlyahten/OpenScaleApp/releases/latest)
-[![Download APK](https://img.shields.io/badge/Download-APK%20(v2.0.1)-16a34a?logo=android)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.0.1/OpenScaleApp-v2.0.1.apk)
+[![Download APK](https://img.shields.io/badge/Download-APK%20(v2.1.0)-16a34a?logo=android)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.1.0/OpenScaleApp-v2.1.0.apk)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **OpenScaleApp** is a modern, privacy-first, open-source Android application for Bluetooth Low Energy (BLE) smart body fat scales powered by the **Chipsea / OKOK protocol**.
 
-📥 **[Download Latest APK (v2.0.1)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.0.1/OpenScaleApp-v2.0.1.apk)**
+📥 **[Download Latest APK (v2.1.0)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.1.0/OpenScaleApp-v2.1.0.apk)**
 
 ---
 
@@ -69,7 +69,24 @@
   * `di`: **Hilt** (`2.61` + KSP `2.3.6`) singleton modules & `@ApplicationScope`
   * `ui`: Type-safe `@Serializable` **Navigation Compose** (`2.10.2`), `SharedTransitionLayout`, `Dashboard`, `History`, `RecordDetail`, and `Settings` screens
 * **Asynchronous & State**: Kotlin Coroutines, `StateFlow`, `collectAsStateWithLifecycle()`, `kotlinx.collections.immutable`
-* **Testing**: 28 JUnit unit tests (BLE parser, OKOK body composition ground truth, DataStore/JSON v1.0 migration, weight delta, Dashboard & Settings ViewModels) + Compose UI test.
+* **Testing**: 41 JUnit unit tests (BLE parser, peer-reviewed BIA body composition equations & conservation invariants, DataStore/JSON v1.0 migration, weight delta, Dashboard & Settings ViewModels) + Compose UI test.
+
+---
+
+## 🧮 Body Composition Algorithms
+
+Starting in **v2.1.0**, OpenScaleApp replaces proprietary Chipsea/OKOK polynomials and hardcoded status labels with **peer-reviewed 50 kHz BIA equations**, 4-compartment conservation bounds, and dynamic sex-/age-adjusted clinical thresholds:
+
+* **Standard Weight & BMI**: WHO adult midpoint `BMI = 22.0 kg/m²` (WHO 2000; Peterson et al. 2016)
+* **Fat-Free Mass (FFM), Body Fat % & TBW**: **Sun et al. (2003)** 4C-calibrated equations with `FM + FFM = W` conservation and resistance guard `R_eff ∈ [250, min(1100, 6.5·H)] Ω`; **Gallagher et al. (2000)** & **McCarthy et al. (2006)** BF% thresholds; **Watson et al. (1980)** / **Chumlea et al. (2001)** TBW% norms
+* **Skeletal Muscle Mass (SMM)**: **Janssen et al. (2000)** MRI-validated equation bounded to `[0, SLM]`; NHANES III sarcopenia cutoffs (**Janssen et al. 2002**)
+* **Bone Mineral Content (BMC), Soft Lean Mass (SLM) & Protein %**: 4C molecular model (**Wang et al. 1999**; **Brožek et al. 1963**; **Heymsfield et al. 2015**): `BMC = 0.056·FFM`, `SLM = FFM − BMC`, `Protein = 0.932·FFM − TBW`, with height-normalized SLMI cutoffs (**Schutz et al. 2002**; **ESPEN Cederholm et al. 2015**)
+* **Basal Metabolic Rate (BMR)**: **Katch-McArdle (1996) / Cunningham (1980)** evaluated against a ±10% band (**Frankenfield et al. 2005**) relative to **Mifflin-St Jeor (1990)** (`≥ 18 y`) or **Schofield / WHO (1985)** (`10–17 y`)
+* **Derived Proxies (`visceralFat`, `bodyAge`)**: Documented screening/translational proxies calculated for adults (`≥ 18 y`) only and returned as `null` below 18 years
+
+> **Note:** Chipsea/OKOK scales report 50 kHz foot-to-foot impedance magnitude `|Z|` without phase angle/reactance, while Sun et al. (2003) and Janssen et al. (2000) were calibrated on supine wrist-ankle measurements. Results are intended for personal trend tracking rather than clinical diagnosis.
+
+📄 Full equations, threshold tables, invariants, limitations, and citations: **[docs/ALGORITHMS.md](docs/ALGORITHMS.md)**
 
 ---
 
