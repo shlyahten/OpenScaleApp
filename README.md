@@ -1,12 +1,12 @@
 # <img src="docs/icon.png" width="38" align="absmiddle" alt="OpenScaleApp Icon" /> OpenScaleApp
 
 [![GitHub Release](https://img.shields.io/github/v/release/shlyahten/OpenScaleApp?color=0284c7)](https://github.com/shlyahten/OpenScaleApp/releases/latest)
-[![Download APK](https://img.shields.io/badge/Download-APK%20(v2.1.0)-16a34a?logo=android)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.1.0/OpenScaleApp-v2.1.0.apk)
+[![Download APK](https://img.shields.io/badge/Download-APK%20(v2.1.1)-16a34a?logo=android)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.1.1/OpenScaleApp-v2.1.1.apk)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **OpenScaleApp** is a modern, privacy-first, open-source Android application for Bluetooth Low Energy (BLE) smart body fat scales powered by the **Chipsea / OKOK protocol**.
 
-📥 **[Download Latest APK (v2.1.0)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.1.0/OpenScaleApp-v2.1.0.apk)**
+📥 **[Download Latest APK (v2.1.1)](https://github.com/shlyahten/OpenScaleApp/releases/download/v2.1.1/OpenScaleApp-v2.1.1.apk)**
 
 ---
 
@@ -69,7 +69,7 @@
   * `di`: **Hilt** (`2.61` + KSP `2.3.6`) singleton modules & `@ApplicationScope`
   * `ui`: Type-safe `@Serializable` **Navigation Compose** (`2.10.2`), `SharedTransitionLayout`, `Dashboard`, `History`, `RecordDetail`, and `Settings` screens
 * **Asynchronous & State**: Kotlin Coroutines, `StateFlow`, `collectAsStateWithLifecycle()`, `kotlinx.collections.immutable`
-* **Testing**: 41 JUnit unit tests (BLE parser, peer-reviewed BIA body composition equations & conservation invariants, DataStore/JSON v1.0 migration, weight delta, Dashboard & Settings ViewModels) + Compose UI test.
+* **Testing**: 43 JUnit unit tests (BLE parser, peer-reviewed BIA body composition equations, normal ranges & conservation invariants, DataStore/JSON v1.0 migration, weight delta, Dashboard & Settings ViewModels) + Compose UI test.
 
 ---
 

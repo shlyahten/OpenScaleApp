@@ -69,6 +69,7 @@ fun RecordDetailScreen(
 
     RecordDetailContent(
         record = record,
+        userProfile = uiState.userProfile,
         onBack = onBack,
         onDelete = {
             if (record != null) {
@@ -90,6 +91,7 @@ fun RecordDetailContent(
     onDelete: () -> Unit,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedContentScope: AnimatedContentScope? = null,
+    userProfile: UserProfile = UserProfile(),
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -239,7 +241,8 @@ fun RecordDetailContent(
                 ExpressiveMetricsSection(
                     measurement = record.toScaleMeasurement(),
                     bodyComposition = record.bodyComposition,
-                    filter = MetricCategoryFilter.ALL
+                    filter = MetricCategoryFilter.ALL,
+                    userProfile = userProfile
                 )
             }
         }

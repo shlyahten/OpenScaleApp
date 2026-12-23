@@ -284,7 +284,11 @@ fun DashboardScreenContent(
 
             if (uiState.bodyComposition != null) {
                 item(key = "highlights") {
-                    HighlightsCarousel(bodyComposition = uiState.bodyComposition)
+                    HighlightsCarousel(
+                        bodyComposition = uiState.bodyComposition,
+                        userProfile = uiState.userProfile,
+                        weightKg = uiState.scaleMeasurement?.weightKg
+                    )
                 }
             }
 
@@ -310,7 +314,8 @@ fun DashboardScreenContent(
                     ExpressiveMetricsSection(
                         measurement = uiState.scaleMeasurement,
                         bodyComposition = uiState.bodyComposition,
-                        filter = activeFilter
+                        filter = activeFilter,
+                        userProfile = uiState.userProfile
                     )
                 }
             }

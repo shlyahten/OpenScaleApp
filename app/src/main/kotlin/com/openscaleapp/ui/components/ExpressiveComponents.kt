@@ -84,6 +84,9 @@ fun MetricStatusBadge(
     }
 }
 
+fun MetricStatus.isOutOfNormalRange(): Boolean =
+    this != MetricStatus.HEALTHY && this != MetricStatus.PERFECT
+
 @Composable
 fun ExpressiveMetricCard(
     title: String,
@@ -93,6 +96,7 @@ fun ExpressiveMetricCard(
     shape: Shape = ExpressiveShapes.GroupSingle,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     status: MetricStatus? = null,
+    normalRangeText: String? = null,
     badgeText: String? = null,
     badgeTextColor: Color? = null,
     badgeContainerColor: Color? = null,
@@ -178,6 +182,17 @@ fun ExpressiveMetricCard(
                         containerColor = colors.backgroundColor
                     )
                 }
+            }
+
+            if (status != null && status.isOutOfNormalRange() && normalRangeText != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.metric_norm_hint, normalRangeText),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

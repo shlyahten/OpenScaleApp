@@ -94,6 +94,7 @@
     <string name="status_high">Выше нормы</string>
     <string name="status_overweight">Избыток</string>
     <string name="status_alert">Опасно</string>
+    <string name="metric_norm_hint">Норма: %1$s</string>
 
     <!-- BMI Categories -->
     <string name="bmi_underweight">Дефицит веса</string>

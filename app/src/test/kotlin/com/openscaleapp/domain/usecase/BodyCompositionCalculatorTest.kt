@@ -584,4 +584,42 @@ class BodyCompositionCalculatorTest {
         assertNull("Under-10 bodyAge should be null", childUnder10.bodyAge)
         assertConservationInvariants(childUnder10, 30.0f, Gender.FEMALE)
     }
+
+    @Test
+    fun `calculateNormalRanges matches adult male and female thresholds`() {
+        val maleProfile = UserProfile(gender = Gender.MALE, heightCm = 178f, ageYears = 31)
+        val maleRanges = BodyCompositionCalculator.calculateNormalRanges(maleProfile, weightKg = 76.65f)
+        assertEquals(18.5f, maleRanges.bmiMin, 0.01f)
+        assertEquals(24.9f, maleRanges.bmiMax, 0.01f)
+        assertEquals(8.0f, maleRanges.bodyFatMin, 0.01f)
+        assertEquals(19.9f, maleRanges.bodyFatMax, 0.01f)
+        assertEquals(9.5f, maleRanges.visceralFatMax, 0.01f)
+        assertEquals(50.0f, maleRanges.waterMinPct, 0.01f)
+        assertEquals(65.0f, maleRanges.waterMaxPct, 0.01f)
+        assertEquals(37.0f, maleRanges.skeletalMuscleMinPct, 0.01f)
+        assertEquals(13.5f, maleRanges.proteinMinPct, 0.01f)
+        assertNotNull(maleRanges.bmrMinKcal)
+        assertNotNull(maleRanges.bmrMaxKcal)
+
+        val femaleProfile = UserProfile(gender = Gender.FEMALE, heightCm = 165f, ageYears = 45)
+        val femaleRanges = BodyCompositionCalculator.calculateNormalRanges(femaleProfile, weightKg = 62.0f)
+        assertEquals(23.0f, femaleRanges.bodyFatMin, 0.01f)
+        assertEquals(33.9f, femaleRanges.bodyFatMax, 0.01f)
+        assertEquals(45.0f, femaleRanges.waterMinPct, 0.01f)
+        assertEquals(60.0f, femaleRanges.waterMaxPct, 0.01f)
+        assertEquals(28.0f, femaleRanges.skeletalMuscleMinPct, 0.01f)
+        assertEquals(12.0f, femaleRanges.proteinMinPct, 0.01f)
+        assertNotNull(femaleRanges.fatMassMinKg)
+        assertNotNull(femaleRanges.fatMassMaxKg)
+    }
+
+    @Test
+    fun `calculateNormalRanges omits bmr range under age 10`() {
+        val childProfile = UserProfile(gender = Gender.FEMALE, heightCm = 135f, ageYears = 8)
+        val ranges = BodyCompositionCalculator.calculateNormalRanges(childProfile, weightKg = 30.0f)
+        assertNull(ranges.bmrMinKcal)
+        assertNull(ranges.bmrMaxKcal)
+        assertEquals(16.0f, ranges.bodyFatMin, 0.01f)
+        assertEquals(29.9f, ranges.bodyFatMax, 0.01f)
+    }
 }

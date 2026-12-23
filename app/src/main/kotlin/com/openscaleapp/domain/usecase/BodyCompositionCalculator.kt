@@ -4,6 +4,7 @@ import com.openscaleapp.domain.model.BmiCategory
 import com.openscaleapp.domain.model.BodyComposition
 import com.openscaleapp.domain.model.Gender
 import com.openscaleapp.domain.model.MetricStatus
+import com.openscaleapp.domain.model.NormalRanges
 import com.openscaleapp.domain.model.ScaleMeasurement
 import com.openscaleapp.domain.model.UserProfile
 import java.math.BigDecimal
@@ -339,7 +340,22 @@ object BodyCompositionCalculator {
         ageYears: Int,
         bfPercent: Float
     ): MetricStatus {
-        val (lowUpper, healthyUpper, highUpper) = if (isMale) {
+        val (lowUpper, healthyUpper, highUpper) = bodyFatThresholds(isMale, ageYears)
+
+        return when {
+            bfPercent < lowUpper -> MetricStatus.LOW
+            bfPercent < healthyUpper -> MetricStatus.HEALTHY
+            bfPercent < highUpper -> MetricStatus.HIGH
+            else -> MetricStatus.ALERT
+        }
+    }
+
+    /**
+     * Returns `(lowUpper, healthyUpper, highUpper)` body fat % thresholds for
+     * Gallagher et al. (2000) / McCarthy et al. (2006).
+     */
+    internal fun bodyFatThresholds(isMale: Boolean, ageYears: Int): Triple<Float, Float, Float> =
+        if (isMale) {
             when {
                 ageYears < 18 -> Triple(10.0f, 20.0f, 25.0f)
                 ageYears < 40 -> Triple(8.0f, 20.0f, 25.0f)
@@ -355,12 +371,84 @@ object BodyCompositionCalculator {
             }
         }
 
-        return when {
-            bfPercent < lowUpper -> MetricStatus.LOW
-            bfPercent < healthyUpper -> MetricStatus.HEALTHY
-            bfPercent < highUpper -> MetricStatus.HIGH
-            else -> MetricStatus.ALERT
+    /**
+     * Computes the exact normal (healthy) reference ranges matching the thresholds used by
+     * [calculate] for a given [profile] and optional [weightKg].
+     */
+    fun calculateNormalRanges(profile: UserProfile, weightKg: Float? = null): NormalRanges {
+        val isMale = profile.gender == Gender.MALE
+        val ageYears = profile.ageYears
+        val heightCm = profile.heightCm
+        val hasHeight = heightCm.isFinite() && heightCm > 0f
+        val heightM = if (hasHeight) heightCm / 100.0f else 0f
+        val hasWeight = weightKg != null && weightKg.isFinite() && weightKg > 0f
+        val w = if (hasWeight) weightKg else 0f
+        val pediatricScale = if (ageYears < 16) 0.85f else 1.0f
+
+        val (bfLow, bfHealthyUpper, _) = bodyFatThresholds(isMale, ageYears)
+        val bfHigh = roundToOneDecimal(bfHealthyUpper - 0.1f)
+
+        val waterLow = if (isMale) 50.0f else 45.0f
+        val waterHigh = if (isMale) 65.0f else 60.0f
+
+        val smmMinPct = if (isMale) 37.0f else 28.0f
+        val proteinMinPct = if (isMale) 13.5f else 12.0f
+
+        val minSlmi = (if (isMale) 16.0f else 14.2f) * pediatricScale
+        val muscleMinKg = if (hasHeight) roundToOneDecimal(minSlmi * heightM * heightM) else null
+        val muscleMinPct = if (muscleMinKg != null && hasWeight) {
+            roundToOneDecimal((muscleMinKg / w) * 100.0f)
+        } else {
+            null
         }
+
+        val standardWeightKg = profile.standardWeightKg
+        val ffmRef = standardWeightKg * (if (isMale) 0.82f else 0.74f)
+        val bmcRef = 0.056f * ffmRef * pediatricScale
+        val boneMinKg = if (bmcRef > 0f) roundToOneDecimal(bmcRef * 0.85f) else null
+
+        val bmrExpected = if (hasWeight && hasHeight && ageYears > 0) {
+            when {
+                ageYears >= 18 -> {
+                    val sexOffset = if (isMale) 5.0f else -161.0f
+                    (10.0f * w) + (6.25f * heightCm) - (5.0f * ageYears) + sexOffset
+                }
+                ageYears >= 10 -> {
+                    if (isMale) {
+                        (17.686f * w) + 658.2f
+                    } else {
+                        (13.384f * w) + 692.6f
+                    }
+                }
+                else -> null
+            }
+        } else {
+            null
+        }
+
+        return NormalRanges(
+            bmiMin = 18.5f,
+            bmiMax = 24.9f,
+            obesityDegreeMin = -15.9f,
+            obesityDegreeMax = 13.2f,
+            bodyFatMin = bfLow,
+            bodyFatMax = bfHigh,
+            fatMassMinKg = if (hasWeight) roundToOneDecimal(w * bfLow / 100.0f) else null,
+            fatMassMaxKg = if (hasWeight) roundToOneDecimal(w * bfHigh / 100.0f) else null,
+            visceralFatMax = 9.5f,
+            skeletalMuscleMinPct = smmMinPct,
+            skeletalMuscleMinKg = if (hasWeight) roundToOneDecimal(w * smmMinPct / 100.0f) else null,
+            muscleMinPct = muscleMinPct,
+            muscleMinKg = muscleMinKg,
+            boneMassMinKg = boneMinKg,
+            waterMinPct = waterLow,
+            waterMaxPct = waterHigh,
+            waterMinKg = if (hasWeight) roundToOneDecimal(w * waterLow / 100.0f) else null,
+            waterMaxKg = if (hasWeight) roundToOneDecimal(w * waterHigh / 100.0f) else null,
+            proteinMinPct = proteinMinPct,
+            bmrMinKcal = bmrExpected?.let { roundToOneDecimal(it * 0.90f) },
+            bmrMaxKcal = bmrExpected?.let { roundToOneDecimal(it * 1.10f) }
+        )
     }
 
     private fun healthyBodyFatMidpoint(isMale: Boolean, ageYears: Int): Float = if (isMale) {

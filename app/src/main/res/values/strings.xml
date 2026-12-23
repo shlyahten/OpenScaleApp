@@ -94,6 +94,7 @@
     <string name="status_high">High</string>
     <string name="status_overweight">Overweight</string>
     <string name="status_alert">Alert</string>
+    <string name="metric_norm_hint">Norm: %1$s</string>
 
     <!-- BMI Categories -->
     <string name="bmi_underweight">Underweight</string>

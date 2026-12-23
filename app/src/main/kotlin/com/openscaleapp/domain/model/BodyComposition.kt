@@ -49,3 +49,28 @@ data class BodyComposition(
     val bodyAge: Int? = null,
     val leanMassKg: Float? = null
 )
+
+@Immutable
+data class NormalRanges(
+    val bmiMin: Float,
+    val bmiMax: Float,
+    val obesityDegreeMin: Float,
+    val obesityDegreeMax: Float,
+    val bodyFatMin: Float,
+    val bodyFatMax: Float,
+    val fatMassMinKg: Float? = null,
+    val fatMassMaxKg: Float? = null,
+    val visceralFatMax: Float,
+    val skeletalMuscleMinPct: Float,
+    val skeletalMuscleMinKg: Float? = null,
+    val muscleMinPct: Float? = null,
+    val muscleMinKg: Float? = null,
+    val boneMassMinKg: Float? = null,
+    val waterMinPct: Float,
+    val waterMaxPct: Float,
+    val waterMinKg: Float? = null,
+    val waterMaxKg: Float? = null,
+    val proteinMinPct: Float,
+    val bmrMinKcal: Float? = null,
+    val bmrMaxKcal: Float? = null
+)

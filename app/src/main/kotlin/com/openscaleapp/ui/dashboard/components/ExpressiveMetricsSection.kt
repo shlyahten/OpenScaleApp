@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -20,6 +21,8 @@ import com.openscaleapp.R
 import com.openscaleapp.domain.model.BodyComposition
 import com.openscaleapp.domain.model.MetricStatus
 import com.openscaleapp.domain.model.ScaleMeasurement
+import com.openscaleapp.domain.model.UserProfile
+import com.openscaleapp.domain.usecase.BodyCompositionCalculator
 import com.openscaleapp.ui.components.ExpressiveMetricCard
 import com.openscaleapp.ui.components.MetricSectionHeader
 import com.openscaleapp.ui.dashboard.MetricCategoryFilter
@@ -33,9 +36,15 @@ fun ExpressiveMetricsSection(
     measurement: ScaleMeasurement?,
     bodyComposition: BodyComposition?,
     filter: MetricCategoryFilter,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    userProfile: UserProfile = UserProfile()
 ) {
     val isDark = LocalIsDarkTheme.current
+    val unitKg = stringResource(R.string.unit_kg)
+    val unitKcal = stringResource(R.string.unit_kcal)
+    val ranges = remember(userProfile, measurement?.weightKg) {
+        BodyCompositionCalculator.calculateNormalRanges(userProfile, measurement?.weightKg)
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -52,6 +61,7 @@ fun ExpressiveMetricsSection(
                     value = bodyComposition?.let { String.format(Locale.US, "%.1f", it.bmi) } ?: "--",
                     unit = stringResource(R.string.unit_bmi),
                     status = bodyComposition?.bmiStatus,
+                    normalRangeText = String.format(Locale.US, "%.1f–%.1f", ranges.bmiMin, ranges.bmiMax),
                     shape = ExpressiveShapes.GridTopStart,
                     modifier = Modifier.weight(1f)
                 )
@@ -60,6 +70,7 @@ fun ExpressiveMetricsSection(
                     value = bodyComposition?.obesityDegree?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                     unit = stringResource(R.string.unit_percent),
                     status = bodyComposition?.obesityDegreeStatus,
+                    normalRangeText = String.format(Locale.US, "%.1f…+%.1f%%", ranges.obesityDegreeMin, ranges.obesityDegreeMax),
                     shape = ExpressiveShapes.GridTopEnd,
                     modifier = Modifier.weight(1f)
                 )
@@ -78,6 +89,7 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.bodyFatRate?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_percent),
                         status = bodyComposition?.bodyFatStatus,
+                        normalRangeText = String.format(Locale.US, "%.1f–%.1f%%", ranges.bodyFatMin, ranges.bodyFatMax),
                         shape = ExpressiveShapes.GridTopStart,
                         modifier = Modifier.weight(1f)
                     )
@@ -86,6 +98,11 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.fatMassKg?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_kg),
                         status = bodyComposition?.fatMassStatus,
+                        normalRangeText = if (ranges.fatMassMinKg != null && ranges.fatMassMaxKg != null) {
+                            String.format(Locale.US, "%.1f–%.1f %s", ranges.fatMassMinKg, ranges.fatMassMaxKg, unitKg)
+                        } else {
+                            null
+                        },
                         shape = ExpressiveShapes.GridTopEnd,
                         modifier = Modifier.weight(1f)
                     )
@@ -99,6 +116,7 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.visceralFat?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_index),
                         status = bodyComposition?.visceralFatStatus,
+                        normalRangeText = String.format(Locale.US, "≤ %.1f", ranges.visceralFatMax),
                         shape = ExpressiveShapes.GridBottomStart,
                         modifier = Modifier.weight(1f)
                     )
@@ -126,6 +144,7 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.skeletalMuscleRate?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_percent),
                         status = bodyComposition?.skeletalMuscleStatus,
+                        normalRangeText = String.format(Locale.US, "≥ %.1f%%", ranges.skeletalMuscleMinPct),
                         leadingIcon = Icons.Rounded.FitnessCenter,
                         shape = ExpressiveShapes.GridTopStart,
                         modifier = Modifier.weight(1f)
@@ -135,6 +154,9 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.skeletalMuscleKg?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_kg),
                         status = bodyComposition?.skeletalMuscleStatus,
+                        normalRangeText = ranges.skeletalMuscleMinKg?.let {
+                            String.format(Locale.US, "≥ %.1f %s", it, unitKg)
+                        },
                         shape = ExpressiveShapes.GridTopEnd,
                         modifier = Modifier.weight(1f)
                     )
@@ -148,6 +170,9 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.muscleRate?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_percent),
                         status = bodyComposition?.muscleStatus,
+                        normalRangeText = ranges.muscleMinPct?.let {
+                            String.format(Locale.US, "≥ %.1f%%", it)
+                        },
                         shape = ExpressiveShapes.GridInner,
                         modifier = Modifier.weight(1f)
                     )
@@ -156,6 +181,9 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.muscleMassKg?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_kg),
                         status = bodyComposition?.muscleStatus,
+                        normalRangeText = ranges.muscleMinKg?.let {
+                            String.format(Locale.US, "≥ %.1f %s", it, unitKg)
+                        },
                         shape = ExpressiveShapes.GridInner,
                         modifier = Modifier.weight(1f)
                     )
@@ -165,6 +193,9 @@ fun ExpressiveMetricsSection(
                     value = bodyComposition?.boneMassKg?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                     unit = stringResource(R.string.unit_kg),
                     status = bodyComposition?.boneMassStatus,
+                    normalRangeText = ranges.boneMassMinKg?.let {
+                        String.format(Locale.US, "≥ %.1f %s", it, unitKg)
+                    },
                     shape = ExpressiveShapes.GroupBottom,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -183,6 +214,7 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.waterRate?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_percent),
                         status = bodyComposition?.waterStatus,
+                        normalRangeText = String.format(Locale.US, "%.0f–%.0f%%", ranges.waterMinPct, ranges.waterMaxPct),
                         leadingIcon = Icons.Rounded.WaterDrop,
                         shape = ExpressiveShapes.GridTopStart,
                         modifier = Modifier.weight(1f)
@@ -192,6 +224,11 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.waterMassKg?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_kg),
                         status = bodyComposition?.waterStatus,
+                        normalRangeText = if (ranges.waterMinKg != null && ranges.waterMaxKg != null) {
+                            String.format(Locale.US, "%.1f–%.1f %s", ranges.waterMinKg, ranges.waterMaxKg, unitKg)
+                        } else {
+                            null
+                        },
                         shape = ExpressiveShapes.GridTopEnd,
                         modifier = Modifier.weight(1f)
                     )
@@ -205,6 +242,7 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.proteinRate?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_percent),
                         status = bodyComposition?.proteinStatus,
+                        normalRangeText = String.format(Locale.US, "≥ %.1f%%", ranges.proteinMinPct),
                         shape = ExpressiveShapes.GridInner,
                         modifier = Modifier.weight(1f)
                     )
@@ -213,6 +251,11 @@ fun ExpressiveMetricsSection(
                         value = bodyComposition?.bmrKcal?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
                         unit = stringResource(R.string.unit_kcal),
                         status = bodyComposition?.bmrStatus,
+                        normalRangeText = if (ranges.bmrMinKcal != null && ranges.bmrMaxKcal != null) {
+                            String.format(Locale.US, "%.0f–%.0f %s", ranges.bmrMinKcal, ranges.bmrMaxKcal, unitKcal)
+                        } else {
+                            null
+                        },
                         leadingIcon = Icons.Rounded.LocalFireDepartment,
                         shape = ExpressiveShapes.GridInner,
                         modifier = Modifier.weight(1f)

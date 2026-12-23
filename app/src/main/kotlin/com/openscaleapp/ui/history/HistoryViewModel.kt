@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.openscaleapp.domain.model.WeighInRecord
 import com.openscaleapp.domain.repository.HistoryRepository
+import com.openscaleapp.domain.repository.ProfileRepository
 import com.openscaleapp.domain.usecase.CalculateWeightDeltaUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.SimpleDateFormat
@@ -21,7 +22,8 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
-    private val historyRepository: HistoryRepository
+    private val historyRepository: HistoryRepository,
+    profileRepository: ProfileRepository
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -29,9 +31,10 @@ class HistoryViewModel @Inject constructor(
 
     val uiState: StateFlow<HistoryUiState> = combine(
         historyRepository.history,
+        profileRepository.userProfile,
         searchQuery,
         selectedFilter
-    ) { allRecords, query, filter ->
+    ) { allRecords, profile, query, filter ->
         val deltaMap = CalculateWeightDeltaUseCase.calculateDeltaMap(allRecords)
         val filtered = allRecords.filter { record ->
             val matchesFilter = when (filter) {
@@ -46,6 +49,7 @@ class HistoryViewModel @Inject constructor(
         HistoryUiState(
             records = filtered.toImmutableList(),
             weightDeltasKg = deltaMap.toImmutableMap(),
+            userProfile = profile,
             totalCount = allRecords.size,
             searchQuery = query,
             selectedFilter = filter
@@ -58,6 +62,7 @@ class HistoryViewModel @Inject constructor(
             weightDeltasKg = CalculateWeightDeltaUseCase
                 .calculateDeltaMap(historyRepository.history.value)
                 .toImmutableMap(),
+            userProfile = profileRepository.userProfile.value,
             totalCount = historyRepository.history.value.size
         )
     )
